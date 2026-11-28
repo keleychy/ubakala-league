@@ -44,6 +44,19 @@ const styles = `
     text-transform: uppercase;
   }
 
+  .results-status.custom {
+    max-width: 290px;
+    min-height: 28px;
+    padding: 5px 9px;
+    background: #fff4e5;
+    color: #80551b;
+    line-height: 1.4;
+    letter-spacing: .15px;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .results-stage-badge {
     display: inline-flex;
     align-items: center;
@@ -459,6 +472,53 @@ const styles = `
     font-size: 10px;
   }
 
+  .results-card-discipline {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 0 16px 12px;
+    color: #526174;
+    font-size: 11px;
+  }
+
+  .results-discipline-label {
+    color: #718096;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+  }
+
+  .results-discipline-team {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 700;
+  }
+
+  .results-yellow-card-icon {
+    display: inline-block;
+    width: 10px;
+    height: 14px;
+    border: 1px solid #c69319;
+    border-radius: 2px;
+    background: #f4c542;
+    box-shadow: 0 1px 2px rgba(21, 37, 58, .2);
+  }
+
+  .results-match-note {
+    padding: 9px 16px;
+    border-top: 1px solid #f1e2bd;
+    background: #fffaf0;
+    color: #765719;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
   .results-match-footer {
     display: flex;
     align-items: center;
@@ -819,6 +879,12 @@ const getMatchDate = (match) => {
 
 const RESULT_STATUSES = new Set(['LIVE', 'FINISHED', 'AWARDED']);
 const FIXTURE_STATUSES = new Set(['PENDING', 'SCHEDULED', 'POSTPONED']);
+const OTHER_KNOWN_STATUSES = new Set(['CANCELLED', 'ABANDONED', 'VOID']);
+const KNOWN_STATUSES = new Set([
+  ...RESULT_STATUSES,
+  ...FIXTURE_STATUSES,
+  ...OTHER_KNOWN_STATUSES
+]);
 
 const isMatchAwarded = (match) => getMatchStatusCode(match) === 'AWARDED';
 
@@ -830,19 +896,6 @@ const isValidScore = (value) =>
   value !== undefined &&
   Number.isSafeInteger(Number(value)) &&
   Number(value) >= 0;
-
-const hasMatchResult = (match) =>
-  isValidScore(match?.home_score) && isValidScore(match?.away_score);
-
-const isResultsMatch = (match) => {
-  const status = getMatchStatusCode(match);
-  return RESULT_STATUSES.has(status) || (!status && hasMatchResult(match));
-};
-
-const isFixtureMatch = (match) => {
-  const status = getMatchStatusCode(match);
-  return FIXTURE_STATUSES.has(status) || (!status && !hasMatchResult(match));
-};
 
 const getKnockoutWinnerSide = (match) => {
   const status = getMatchStatusCode(match);
@@ -872,6 +925,28 @@ const getKnockoutWinnerSide = (match) => {
     return Number(match.home_penalties) > Number(match.away_penalties) ? 'home' : 'away';
   }
   return null;
+};
+
+const hasMatchResult = (match) =>
+  isValidScore(match?.home_score) && isValidScore(match?.away_score);
+
+const hasCustomStatus = (match) => {
+  const status = getMatchStatusCode(match);
+  return Boolean(status && !KNOWN_STATUSES.has(status));
+};
+
+const isResultsMatch = (match) => {
+  const status = getMatchStatusCode(match);
+  return RESULT_STATUSES.has(status) ||
+    hasCustomStatus(match) ||
+    (!status && hasMatchResult(match));
+};
+
+const isFixtureMatch = (match) => {
+  const status = getMatchStatusCode(match);
+  return FIXTURE_STATUSES.has(status) ||
+    hasCustomStatus(match) ||
+    (!status && !hasMatchResult(match));
 };
 
 const getAwardedName = (match) => {
@@ -1173,137 +1248,6 @@ const Results = ({ mode = 'results' }) => {
     ? seasons
     : seasons.filter(season => getMatchCategory({ season }) === selectedCategory);
 
-  /* Group fixtures by competition stage. */
-  const groupedMatches = useMemo(() => {
-    const groups = {};
-
-    visibleMatches.forEach((match) => {
-      const stage = getStageName(match);
-
-      if (!groups[stage]) {
-        groups[stage] = [];
-      }
-
-      groups[stage].push(match);
-    });
-
-    const stageOrder = [
-      'Final',
-      'Special',
-      'Third Place',
-      'Semifinals',
-      'Quarterfinals',
-      'Group Stage'
-    ];
-
-    return Object.entries(groups).sort(([a], [b]) => {
-      const ai = stageOrder.findIndex(
-        (stage) => stage.toLowerCase() === a.toLowerCase()
-      );
-
-      const bi = stageOrder.findIndex(
-        (stage) => stage.toLowerCase() === b.toLowerCase()
-      );
-
-      if (ai === -1 && bi === -1) return a.localeCompare(b);
-      if (ai === -1) return 1;
-      if (bi === -1) return -1;
-
-      return ai - bi;
-    });
-  }, [visibleMatches]);
-
-  /* Identify knockout matches for the overview. */
-  const bracketStages = [
-    {
-      label: 'Semi-final 1',
-      keys: ['SF1', 'Semi Final 1', 'Semifinal 1']
-    },
-    {
-      label: 'Semi-final 2',
-      keys: ['SF2', 'Semi Final 2', 'Semifinal 2']
-    },
-    {
-      label: 'Third Place',
-      keys: ['Third Place', '3rd Place']
-    },
-    {
-      label: 'Special Match',
-      keys: ['Special']
-    },
-    {
-      label: 'Final',
-      keys: ['Final']
-    }
-  ];
-
-  const bracketMatches = bracketStages
-    .map((stage) => {
-      const match = filteredMatches.find((item) => {
-        const label = String(
-          item?.stage ||
-          item?.round ||
-          item?.match_name ||
-          ''
-        ).toLowerCase();
-
-        return stage.keys.some(
-          (key) => label === key.toLowerCase()
-        );
-      });
-
-      return { ...stage, match };
-    })
-    .filter((item) => item.match);
-
-  /* Render an individual knockout result. */
-  const renderBracket = (match, label) => {
-    const hasScores =
-      match?.home_score !== null &&
-      match?.home_score !== undefined &&
-      match?.away_score !== null &&
-      match?.away_score !== undefined;
-
-    const winnerSide = getKnockoutWinnerSide(match);
-    const hasPenaltyResult =
-      getMatchStatusCode(match) === 'FINISHED' &&
-      hasScores &&
-      Number(match.home_score) === Number(match.away_score) &&
-      isValidScore(match.home_penalties) &&
-      isValidScore(match.away_penalties) &&
-      Number(match.home_penalties) !== Number(match.away_penalties);
-
-    return (
-      <div className="results-bracket-card" key={match.id}>
-        <div className="results-bracket-title">{label}</div>
-        <div className="results-category-badge">
-          {getCompetitionCategoryLabel(getMatchCategory(match))}
-        </div>
-
-        <div className={`results-bracket-team ${winnerSide === 'home' ? 'winner' : ''}`}>
-          <span>{formatPlaceholder(match.home_team)}</span>
-
-          <span className="results-bracket-score">
-            {hasScores ? match.home_score : '—'}
-          </span>
-        </div>
-
-        <div className={`results-bracket-team ${winnerSide === 'away' ? 'winner' : ''}`}>
-          <span>{formatPlaceholder(match.away_team)}</span>
-
-          <span className="results-bracket-score">
-            {hasScores ? match.away_score : '—'}
-          </span>
-        </div>
-        {hasPenaltyResult && (
-          <div className="results-bracket-penalties">
-            Penalties: {match.home_penalties} - {match.away_penalties}
-          </div>
-        )}
-      </div>
-    );
-  };
-
   /* Render an individual match card. */
   const renderMatch = (match) => {
     const hasScores =
@@ -1313,9 +1257,17 @@ const Results = ({ mode = 'results' }) => {
       match?.away_score !== undefined;
 
     const statusCode = getMatchStatusCode(match);
-    const status = isFixturesPage && !statusCode
-      ? 'Upcoming'
-      : getMatchStatusLabel(match);
+    const status = hasCustomStatus(match)
+      ? String(match.status).trim()
+      : isFixturesPage && !statusCode
+        ? 'Upcoming'
+        : getMatchStatusLabel(match);
+    const winnerSide = getKnockoutWinnerSide(match);
+    const statusClass = statusCode
+      ? KNOWN_STATUSES.has(statusCode)
+        ? statusCode.toLowerCase()
+        : 'custom'
+      : '';
     const period = statusCode === 'LIVE' ? getMatchPeriodLabel(match) : null;
     const matchDate = getMatchDate(match);
 
@@ -1360,9 +1312,7 @@ const Results = ({ mode = 'results' }) => {
               {getCompetitionCategoryLabel(getMatchCategory(match))}
             </span>
 
-            {isFixturesPage && (
-              <span className="results-stage-badge">{getStageName(match)}</span>
-            )}
+            <span className="results-stage-badge">{getStageName(match)}</span>
 
             {match?.matchday !== null &&
               match?.matchday !== undefined && (
@@ -1385,8 +1335,7 @@ const Results = ({ mode = 'results' }) => {
             {period && <span className="results-period">{period}</span>}
 
             <span
-              className={`results-status ${statusCode ? statusCode.toLowerCase() : ''
-                } ${statusCode === 'LIVE'
+              className={`results-status ${statusClass} ${statusCode === 'LIVE'
                   ? 'live'
                   : statusCode === 'FINISHED'
                     ? 'completed'
@@ -1402,8 +1351,33 @@ const Results = ({ mode = 'results' }) => {
           </div>
         </div>
 
+        {isValidScore(match?.home_yellow_cards) &&
+          isValidScore(match?.away_yellow_cards) &&
+          (Number(match.home_yellow_cards) > 0 || Number(match.away_yellow_cards) > 0) && (
+            <div
+              className="results-card-discipline"
+              aria-label={`Yellow cards: ${homeName} ${match.home_yellow_cards}, ${awayName} ${match.away_yellow_cards}`}
+            >
+              <span className="results-discipline-label">Yellow cards</span>
+              <span className="results-discipline-team">
+                <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
+                {match.home_yellow_cards}
+              </span>
+              <span className="results-discipline-team">
+                <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
+                {match.away_yellow_cards}
+              </span>
+            </div>
+          )}
+
+        {match?.notes && (
+          <div className="results-match-note">
+            Match update: {match.notes}
+          </div>
+        )}
+
         <div className="results-match-body">
-          <div className="results-team home" title={homeName}>
+          <div className={`results-team home ${winnerSide === 'home' ? 'winner' : ''}`} title={homeName}>
             {homeName}
           </div>
 
@@ -1431,7 +1405,7 @@ const Results = ({ mode = 'results' }) => {
             )}
           </div>
 
-          <div className="results-team away" title={awayName}>
+          <div className={`results-team away ${winnerSide === 'away' ? 'winner' : ''}`} title={awayName}>
             {awayName}
           </div>
         </div>
@@ -1655,28 +1629,6 @@ const Results = ({ mode = 'results' }) => {
               </span>
             </div>
 
-            {!isFixturesPage && bracketMatches.length > 0 && (
-              <section aria-label="Knockout results">
-                <div className="results-section-top">
-                  <div>
-                    <h2 className="results-section-title">
-                      Knockout Overview
-                    </h2>
-
-                    <p className="results-section-caption">
-                      Semi-finals and final-stage fixtures.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="results-bracket">
-                  {bracketMatches.map((item) =>
-                    renderBracket(item.match, item.label)
-                  )}
-                </div>
-              </section>
-            )}
-
             {filteredMatches.length === 0 ? (
               <div className="results-state">
                 <div className="results-state-icon" aria-hidden="true">
@@ -1691,28 +1643,9 @@ const Results = ({ mode = 'results' }) => {
                     : 'There are currently no live matches or completed results to display for this season.'}
                 </p>
               </div>
-            ) : isFixturesPage ? (
+            ) : (
               <div className="results-match-list">
                 {visibleMatches.map(renderMatch)}
-              </div>
-            ) : (
-              <div>
-                {groupedMatches.map(([stage, stageMatches]) => (
-                  <section className="results-stage" key={stage}>
-                    <div className="results-stage-heading">
-                      <h3>{stage}</h3>
-
-                      <span className="results-stage-count">
-                        {stageMatches.length} MATCH
-                        {stageMatches.length === 1 ? '' : 'ES'}
-                      </span>
-                    </div>
-
-                    <div className="results-match-list">
-                      {stageMatches.map(renderMatch)}
-                    </div>
-                  </section>
-                ))}
               </div>
             )}
             {pageCount > 1 && (

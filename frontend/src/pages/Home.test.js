@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { api, isAppsScriptReadApiEnabled } from '../api/api';
 import Home from './Home';
@@ -133,6 +133,18 @@ test('homepage provides direct links to Predictions and Rules & Regulations', as
   expect(supportNavLink).toHaveAttribute('href', '/support');
   expect(screen.getByRole('link', { name: 'Rules & Regulations' }))
     .toHaveAttribute('href', '/rules-regulations');
+});
+
+test('homepage provides direct links to Match Results and Upcoming Fixtures', async () => {
+  renderHomeWithStatus('FINISHED');
+
+  const homeNavigation = screen.getByRole('navigation', { name: 'Main navigation' });
+  expect(screen.getByRole('link', { name: 'Match Results' }))
+    .toHaveAttribute('href', '/results');
+  expect(within(homeNavigation).getByRole('link', { name: 'Upcoming Fixtures' }))
+    .toHaveAttribute('href', '/fixtures');
+  expect(screen.getByRole('link', { name: 'All fixtures' }))
+    .toHaveAttribute('href', '/fixtures');
 });
 
 test('homepage tells visitors that participating team cards open profiles', () => {

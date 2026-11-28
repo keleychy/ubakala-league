@@ -92,6 +92,17 @@ test('match results show only live and completed outcomes', async () => {
       away_team: { name: 'Score-only Away' },
       home_score: 0,
       away_score: 0
+    },
+    {
+      id: 'custom-status',
+      status: 'MATCH POSTPONED PENDING THE OUTCOME OF PROTEST VERDICT',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      stage: 'QF',
+      home_team: { name: 'Umuosu' },
+      away_team: { name: 'Amibo' },
+      match_date: '2026-11-24',
+      kickoff_time: '16:00',
+      venue: 'Ubakala Mini Stadium'
     }
   ]);
 
@@ -104,7 +115,14 @@ test('match results show only live and completed outcomes', async () => {
   expect(screen.queryByText('Scheduled Home')).not.toBeInTheDocument();
   expect(screen.getByText('Score-only Home', { selector: '.results-team.home' }))
     .toBeInTheDocument();
-  expect(document.querySelectorAll('.results-match-card')).toHaveLength(3);
+  const customStatus = screen.getByText(
+    'MATCH POSTPONED PENDING THE OUTCOME OF PROTEST VERDICT',
+    { selector: '.results-status' }
+  );
+  expect(customStatus).toBeInTheDocument();
+  expect(customStatus.closest('.results-match-card')).toHaveTextContent('Quarterfinals');
+  expect(document.querySelectorAll('.results-match-card')).toHaveLength(4);
+  expect(document.querySelector('.results-stage-heading')).not.toBeInTheDocument();
 });
 
 test('fixtures show only unplayed matches as an ungrouped list with full schedule details', async () => {
@@ -138,6 +156,17 @@ test('fixtures show only unplayed matches as an ungrouped list with full schedul
       away_team: { name: 'Unmarked Away' }
     },
     {
+      id: 'custom-postponed',
+      status: 'MATCH POSTPONED PENDING THE OUTCOME OF PROTEST VERDICT',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      stage: 'QF',
+      home_team: { name: 'Umuosu' },
+      away_team: { name: 'Amibo' },
+      match_date: '2026-11-24',
+      kickoff_time: '16:00',
+      venue: 'Ubakala Mini Stadium'
+    },
+    {
       id: 'finished',
       status: 'FINISHED',
       season: { id: 'senior-season', category: 'senior_boys' },
@@ -162,7 +191,10 @@ test('fixtures show only unplayed matches as an ungrouped list with full schedul
 
   expect(within(fixtureCard.closest('.results-match-card')).getByText('Senior Boys'))
     .toBeInTheDocument();
-  expect(screen.getByText('Quarterfinals', { selector: '.results-stage-badge' }))
+  expect(within(fixtureCard.closest('.results-match-card')).getByText(
+    'Quarterfinals',
+    { selector: '.results-stage-badge' }
+  ))
     .toBeInTheDocument();
   expect(screen.getByText('Matchday 3')).toBeInTheDocument();
   expect(screen.getByText('Match 8')).toBeInTheDocument();
@@ -170,7 +202,11 @@ test('fixtures show only unplayed matches as an ungrouped list with full schedul
   expect(screen.getByText(/Oct 10, 2026.*6:30 PM/)).toBeInTheDocument();
   expect(screen.queryByText('Finished Home')).not.toBeInTheDocument();
   expect(screen.queryByText('Live Home')).not.toBeInTheDocument();
-  expect(container.querySelectorAll('.results-match-card')).toHaveLength(3);
+  expect(container.querySelectorAll('.results-match-card')).toHaveLength(4);
+  expect(screen.getByText(
+    'MATCH POSTPONED PENDING THE OUTCOME OF PROTEST VERDICT',
+    { selector: '.results-status' }
+  )).toBeInTheDocument();
   expect(container.querySelector('.results-stage-heading')).not.toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Fixtures filters' })).toBeInTheDocument();
 });
@@ -221,6 +257,8 @@ test('public knockout results show penalties and mark the penalty winner', async
       away_score: 1,
       home_penalties: 4,
       away_penalties: 3,
+      home_yellow_cards: 2,
+      away_yellow_cards: 1,
       match_date: '2026-10-02'
     }
   ]);
@@ -233,13 +271,14 @@ test('public knockout results show penalties and mark the penalty winner', async
   expect(resultCard.closest('.results-match-card').querySelector('.results-penalties'))
     .toHaveTextContent('Penalties: 4 - 3');
 
-  const bracket = document.querySelector('.results-bracket-card');
-  expect(bracket).toBeInTheDocument();
-  expect(within(bracket).getByText('Senior Eagles').closest('.results-bracket-team'))
-    .toHaveClass('winner');
-  expect(within(bracket).getByText('Senior Rangers').closest('.results-bracket-team'))
-    .not.toHaveClass('winner');
-  expect(bracket.querySelector('.results-bracket-penalties')).toHaveTextContent('Penalties: 4 - 3');
+  const matchCard = resultCard.closest('.results-match-card');
+  expect(matchCard.querySelector('.results-team.home')).toHaveClass('winner');
+  expect(matchCard.querySelector('.results-team.away')).not.toHaveClass('winner');
+  expect(within(matchCard).getByLabelText('Yellow cards: Senior Eagles 2, Senior Rangers 1'))
+    .toBeInTheDocument();
+  expect(within(matchCard).getAllByLabelText('Yellow card')).toHaveLength(2);
+  expect(within(matchCard).getByText('Final', { selector: '.results-stage-badge' }))
+    .toBeInTheDocument();
 });
 
 test('public results can be filtered by kickoff date without another API request', async () => {

@@ -332,6 +332,9 @@ export default function Home() {
             <Link className="home-nav-link home-nav-primary" to="/results">
               Match Results
             </Link>
+            <Link className="home-nav-link" to="/fixtures">
+              Upcoming Fixtures
+            </Link>
             <Link className="home-nav-link" to="/standings">
               League Standings
             </Link>
@@ -397,6 +400,9 @@ export default function Home() {
 
             <Link className="home-text-link" to="/results">
               All results <span aria-hidden="true">→</span>
+            </Link>
+            <Link className="home-text-link" to="/fixtures">
+              All fixtures <span aria-hidden="true">→</span>
             </Link>
           </div>
 
