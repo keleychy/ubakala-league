@@ -116,6 +116,23 @@ test('provides an Our Sponsors link in desktop and mobile navigation', () => {
   sponsorLinks.forEach(link => expect(link).toHaveAttribute('href', '/sponsors'));
 });
 
+test('provides a Fixtures link in desktop and mobile navigation', () => {
+  onAuthStateChanged.mockImplementation((auth, callback) => {
+    callback(null);
+    return jest.fn();
+  });
+
+  render(
+    <MemoryRouter>
+      <Header />
+    </MemoryRouter>
+  );
+
+  const fixturesLinks = screen.getAllByRole('link', { name: 'Fixtures' });
+  expect(fixturesLinks).toHaveLength(2);
+  fixturesLinks.forEach(link => expect(link).toHaveAttribute('href', '/fixtures'));
+});
+
 test('shows the Predictions announcement in both menus and removes it after a week', () => {
   jest.useFakeTimers();
   jest.setSystemTime(new Date('2026-11-12T13:18:19.960+01:00'));

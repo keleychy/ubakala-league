@@ -68,6 +68,7 @@ const Footer = () => {
             <div className="ubakala-footer-links">
               <Link to="/">Home</Link>
               <Link to="/results">Results</Link>
+              <Link to="/fixtures">Fixtures</Link>
               <Link to="/standings">Standings</Link>
               <Link to="/sponsors">Our Sponsors</Link>
               <Link to="/admin">Admin</Link>

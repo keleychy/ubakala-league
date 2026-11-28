@@ -44,6 +44,20 @@ const styles = `
     text-transform: uppercase;
   }
 
+  .results-stage-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 23px;
+    padding: 0 8px;
+    border: 1px solid rgba(214, 168, 61, .45);
+    border-radius: 5px;
+    background: #fffaf0;
+    color: #765719;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .35px;
+  }
+
   .results-container {
     max-width: 1250px;
     margin: 0 auto;
@@ -796,11 +810,15 @@ const getStageName = (match) => {
 const getMatchDate = (match) => {
   return (
     match?.actual_start ||
+    match?.kickoff_at ||
     match?.match_date ||
     match?.scheduled_at ||
     null
   );
 };
+
+const RESULT_STATUSES = new Set(['LIVE', 'FINISHED', 'AWARDED']);
+const FIXTURE_STATUSES = new Set(['PENDING', 'SCHEDULED', 'POSTPONED']);
 
 const isMatchAwarded = (match) => getMatchStatusCode(match) === 'AWARDED';
 
@@ -812,6 +830,19 @@ const isValidScore = (value) =>
   value !== undefined &&
   Number.isSafeInteger(Number(value)) &&
   Number(value) >= 0;
+
+const hasMatchResult = (match) =>
+  isValidScore(match?.home_score) && isValidScore(match?.away_score);
+
+const isResultsMatch = (match) => {
+  const status = getMatchStatusCode(match);
+  return RESULT_STATUSES.has(status) || (!status && hasMatchResult(match));
+};
+
+const isFixtureMatch = (match) => {
+  const status = getMatchStatusCode(match);
+  return FIXTURE_STATUSES.has(status) || (!status && !hasMatchResult(match));
+};
 
 const getKnockoutWinnerSide = (match) => {
   const status = getMatchStatusCode(match);
@@ -862,7 +893,10 @@ const getAwardedName = (match) => {
   return String(awardedTo);
 };
 
-const Results = () => {
+const Results = ({ mode = 'results' }) => {
+  const isFixturesPage = mode === 'fixtures';
+  const pageName = isFixturesPage ? 'Fixtures' : 'Results';
+  const filterPrefix = isFixturesPage ? 'fixtures' : 'results';
   const [matches, setMatches] = useState([]);
   const [seasons, setSeasons] = useState([]);
   const [selectedSeason, setSelectedSeason] = useState('');
@@ -1063,7 +1097,9 @@ const Results = () => {
 
   /* Filter and sort matches by selected season. */
   const filteredMatches = useMemo(() => {
-    let result = matches;
+    let result = matches.filter(match => {
+      return isFixturesPage ? isFixtureMatch(match) : isResultsMatch(match);
+    });
 
     if (selectedCategory !== 'all') {
       result = result.filter(match => getMatchCategory(match) === selectedCategory);
@@ -1098,9 +1134,19 @@ const Results = () => {
         ? new Date(getMatchDate(b)).getTime()
         : 0;
 
+      if (isFixturesPage) {
+        const scheduleA = Number.isFinite(dateA) && dateA > 0
+          ? dateA
+          : Number.MAX_SAFE_INTEGER;
+        const scheduleB = Number.isFinite(dateB) && dateB > 0
+          ? dateB
+          : Number.MAX_SAFE_INTEGER;
+        return scheduleA - scheduleB;
+      }
+
       return dateB - dateA;
     });
-  }, [matches, selectedCategory, selectedSeason, dateFrom, dateTo]);
+  }, [matches, selectedCategory, selectedSeason, dateFrom, dateTo, isFixturesPage]);
 
   useEffect(() => {
     setPage(1);
@@ -1312,6 +1358,10 @@ const Results = () => {
               {getCompetitionCategoryLabel(getMatchCategory(match))}
             </span>
 
+            {isFixturesPage && (
+              <span className="results-stage-badge">{getStageName(match)}</span>
+            )}
+
             {match?.matchday !== null &&
               match?.matchday !== undefined && (
                 <span>Matchday {match.matchday}</span>
@@ -1409,7 +1459,7 @@ const Results = () => {
           </span>
 
           <span className="results-match-venue">
-            {match?.venue || match?.location || ''}
+            {match?.venue || match?.location || (isFixturesPage ? 'Venue to be confirmed' : '')}
           </span>
         </div>
       </article>
@@ -1433,27 +1483,30 @@ const Results = () => {
       <main className="results-container">
         <header className="results-heading">
           <div className="results-eyebrow">
-            Competition Overview
+            {isFixturesPage ? 'Upcoming Competition Matches' : 'Competition Overview'}
           </div>
 
           <h1 className="results-title">
-            Match Results
+            {isFixturesPage ? 'Upcoming Fixtures' : 'Match Results'}
           </h1>
 
           <p className="results-subtitle">
-            Live scores, completed fixtures and match updates.
+            {isFixturesPage
+              ? 'Scheduled matches with their category, stage, date, time and venue.'
+              : 'Live matches and completed match results.'}
           </p>
+
         </header>
 
         <section
           className="results-filter-panel"
-          aria-label="Results filters"
+          aria-label={`${pageName} filters`}
         >
           <div className="results-filter">
-            <label htmlFor="results-category">Competition category</label>
+            <label htmlFor={`${filterPrefix}-category`}>Competition category</label>
 
             <select
-              id="results-category"
+              id={`${filterPrefix}-category`}
               value={selectedCategory}
               onChange={(event) => {
                 setSelectedCategory(event.target.value);
@@ -1471,10 +1524,10 @@ const Results = () => {
           </div>
 
           <div className="results-filter">
-            <label htmlFor="results-season">Season</label>
+            <label htmlFor={`${filterPrefix}-season`}>Season</label>
 
             <select
-              id="results-season"
+              id={`${filterPrefix}-season`}
               value={selectedSeason}
               onChange={(event) => setSelectedSeason(event.target.value)}
               disabled={!seasons.length}
@@ -1505,9 +1558,9 @@ const Results = () => {
           </div>
 
           <div className="results-filter">
-            <label htmlFor="results-date-from">From date</label>
+            <label htmlFor={`${filterPrefix}-date-from`}>From date</label>
             <input
-              id="results-date-from"
+              id={`${filterPrefix}-date-from`}
               type="date"
               value={dateFrom}
               max={dateTo || undefined}
@@ -1516,9 +1569,9 @@ const Results = () => {
           </div>
 
           <div className="results-filter">
-            <label htmlFor="results-date-to">To date</label>
+            <label htmlFor={`${filterPrefix}-date-to`}>To date</label>
             <input
-              id="results-date-to"
+              id={`${filterPrefix}-date-to`}
               type="date"
               value={dateTo}
               min={dateFrom || undefined}
@@ -1545,7 +1598,7 @@ const Results = () => {
             onClick={handleRetry}
             disabled={loading || refreshing}
           >
-            {refreshing ? 'Refreshing…' : 'Refresh results'}
+            {refreshing ? 'Refreshing…' : `Refresh ${pageName.toLowerCase()}`}
           </button>
         </section>
 
@@ -1570,7 +1623,7 @@ const Results = () => {
         {loading && (
           <div className="results-loading" role="status">
             <span className="results-spinner" />
-            <span>Loading match results...</span>
+            <span>Loading {pageName.toLowerCase()}...</span>
           </div>
         )}
 
@@ -1579,11 +1632,13 @@ const Results = () => {
             <div className="results-section-top">
               <div>
                 <h2 className="results-section-title">
-                  {selectedSeasonName || 'Competition Fixtures'}
+                  {selectedSeasonName || (isFixturesPage ? 'Upcoming Fixtures' : 'Match Results')}
                 </h2>
 
                 <p className="results-section-caption">
-                  Match scores, fixtures and competition progress.
+                  {isFixturesPage
+                    ? 'Upcoming matches across the selected competition.'
+                    : 'Live matches and completed results across the selected competition.'}
                   {lastUpdated && (
                     <span className="results-updated">
                       {' '}Last updated {lastUpdated.toLocaleString()}
@@ -1598,7 +1653,7 @@ const Results = () => {
               </span>
             </div>
 
-            {bracketMatches.length > 0 && (
+            {!isFixturesPage && bracketMatches.length > 0 && (
               <section aria-label="Knockout results">
                 <div className="results-section-top">
                   <div>
@@ -1626,12 +1681,17 @@ const Results = () => {
                   —
                 </div>
 
-                <h3>No match results available</h3>
+                <h3>{isFixturesPage ? 'No upcoming fixtures available' : 'No match results available'}</h3>
 
                 <p>
-                  There are currently no fixtures or results to display
-                  for this season.
+                  {isFixturesPage
+                    ? 'There are currently no matches scheduled to be played for this season.'
+                    : 'There are currently no live matches or completed results to display for this season.'}
                 </p>
+              </div>
+            ) : isFixturesPage ? (
+              <div className="results-match-list">
+                {visibleMatches.map(renderMatch)}
               </div>
             ) : (
               <div>

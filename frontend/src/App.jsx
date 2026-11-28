@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import Home from './pages/Home';
 import Results from './pages/Results';
+import Fixtures from './pages/Fixtures';
 import Bracket from './pages/Bracket';
 import Standings from './pages/Standings';
 import News from './pages/News';
@@ -104,6 +105,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/results" element={<Results />} />
+                <Route path="/fixtures" element={<Fixtures />} />
                 <Route path="/bracket" element={<Bracket />} />
                 <Route path="/standings" element={<Standings />} />
                 <Route path="/news" element={<News />} />

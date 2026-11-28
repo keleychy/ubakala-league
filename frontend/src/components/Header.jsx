@@ -155,6 +155,10 @@ export default function Header() {
               Results
             </NavLink>
 
+            <NavLink to="/fixtures" className="nav-link">
+              Fixtures
+            </NavLink>
+
             <NavLink to="/bracket" className="nav-link">
               Bracket
             </NavLink>
@@ -212,6 +216,10 @@ export default function Header() {
 
           <NavLink to="/results" className="nav-link" onClick={closeMenu}>
             Results
+          </NavLink>
+
+          <NavLink to="/fixtures" className="nav-link" onClick={closeMenu}>
+            Fixtures
           </NavLink>
 
           <NavLink to="/bracket" className="nav-link" onClick={closeMenu}>

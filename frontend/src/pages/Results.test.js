@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { api } from '../api/api';
 import Results from './Results';
+import Fixtures from './Fixtures';
 
 jest.mock('../api/api', () => ({
   api: {
@@ -57,6 +58,121 @@ test('public results identify competitions by category and filter by category', 
     expect(screen.queryByText('Senior Eagles')).not.toBeInTheDocument();
   });
   expect(screen.getAllByText('Girls').length).toBeGreaterThan(0);
+});
+
+test('match results show only live and completed outcomes', async () => {
+  api.getMatches.mockResolvedValue([
+    {
+      id: 'finished',
+      status: 'FINISHED',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      home_team: { name: 'Finished Home' },
+      away_team: { name: 'Finished Away' },
+      home_score: 2,
+      away_score: 1
+    },
+    {
+      id: 'live',
+      status: 'LIVE',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      home_team: { name: 'Live Home' },
+      away_team: { name: 'Live Away' }
+    },
+    {
+      id: 'scheduled',
+      status: 'SCHEDULED',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      home_team: { name: 'Scheduled Home' },
+      away_team: { name: 'Scheduled Away' }
+    },
+    {
+      id: 'score-without-status',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      home_team: { name: 'Score-only Home' },
+      away_team: { name: 'Score-only Away' },
+      home_score: 0,
+      away_score: 0
+    }
+  ]);
+
+  render(<Results />);
+
+  expect(await screen.findByText('Finished Home', { selector: '.results-team.home' }))
+    .toBeInTheDocument();
+  expect(screen.getByText('Live Home', { selector: '.results-team.home' }))
+    .toBeInTheDocument();
+  expect(screen.queryByText('Scheduled Home')).not.toBeInTheDocument();
+  expect(screen.getByText('Score-only Home', { selector: '.results-team.home' }))
+    .toBeInTheDocument();
+  expect(document.querySelectorAll('.results-match-card')).toHaveLength(3);
+});
+
+test('fixtures show only unplayed matches as an ungrouped list with full schedule details', async () => {
+  api.getMatches.mockResolvedValue([
+    {
+      id: 'scheduled',
+      status: 'SCHEDULED',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      stage: 'QUARTERFINALS',
+      matchday: 3,
+      match_number: 8,
+      home_team: { name: 'Upcoming Eagles' },
+      away_team: { name: 'Upcoming Rangers' },
+      match_date: '2026-10-10',
+      kickoff_time: '18:30',
+      venue: 'Ubakala Main Field'
+    },
+    {
+      id: 'pending',
+      status: 'PENDING',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      stage: 'FINAL',
+      home_team: { name: 'Pending Home' },
+      away_team: { name: 'Pending Away' }
+    },
+    {
+      id: 'missing-status',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      stage: 'GROUP',
+      home_team: { name: 'Unmarked Home' },
+      away_team: { name: 'Unmarked Away' }
+    },
+    {
+      id: 'finished',
+      status: 'FINISHED',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      home_team: { name: 'Finished Home' },
+      away_team: { name: 'Finished Away' },
+      home_score: 1,
+      away_score: 0
+    },
+    {
+      id: 'live',
+      status: 'LIVE',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      home_team: { name: 'Live Home' },
+      away_team: { name: 'Live Away' }
+    }
+  ]);
+
+  const { container } = render(<Fixtures />);
+  const fixtureCard = await screen.findByText('Upcoming Eagles', {
+    selector: '.results-team.home'
+  });
+
+  expect(within(fixtureCard.closest('.results-match-card')).getByText('Senior Boys'))
+    .toBeInTheDocument();
+  expect(screen.getByText('Quarterfinals', { selector: '.results-stage-badge' }))
+    .toBeInTheDocument();
+  expect(screen.getByText('Matchday 3')).toBeInTheDocument();
+  expect(screen.getByText('Match 8')).toBeInTheDocument();
+  expect(screen.getByText('Ubakala Main Field')).toBeInTheDocument();
+  expect(screen.getByText(/Oct 10, 2026.*6:30 PM/)).toBeInTheDocument();
+  expect(screen.queryByText('Finished Home')).not.toBeInTheDocument();
+  expect(screen.queryByText('Live Home')).not.toBeInTheDocument();
+  expect(container.querySelectorAll('.results-match-card')).toHaveLength(3);
+  expect(container.querySelector('.results-stage-heading')).not.toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Fixtures filters' })).toBeInTheDocument();
 });
 
 test('public results display awarded score, reason, and selected winner', async () => {
