@@ -1313,7 +1313,9 @@ const Results = ({ mode = 'results' }) => {
       match?.away_score !== undefined;
 
     const statusCode = getMatchStatusCode(match);
-    const status = getMatchStatusLabel(match);
+    const status = isFixturesPage && !statusCode
+      ? 'Upcoming'
+      : getMatchStatusLabel(match);
     const period = statusCode === 'LIVE' ? getMatchPeriodLabel(match) : null;
     const matchDate = getMatchDate(match);
 
