@@ -264,36 +264,6 @@ const styles = `
     50% { opacity: .45; }
   }
 
-  .results-stage {
-    margin-bottom: 25px;
-  }
-
-  .results-stage-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 13px 17px;
-    margin-bottom: 13px;
-    border: 1px solid var(--rs-border);
-    border-left: 4px solid var(--rs-accent);
-    border-radius: 9px;
-    background: #fff;
-  }
-
-  .results-stage-heading h3 {
-    margin: 0;
-    color: var(--rs-primary-dark);
-    font-size: 14px;
-    font-weight: 800;
-  }
-
-  .results-stage-count {
-    color: #8793a4;
-    font-size: 10px;
-    font-weight: 800;
-  }
-
   .results-match-list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
@@ -430,6 +400,16 @@ const styles = `
     text-align: left;
   }
 
+  .results-winner-label {
+    display: block;
+    margin-top: 3px;
+    color: #8c681d;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+  }
+
   .results-score-area {
     min-width: 92px;
     text-align: center;
@@ -498,6 +478,12 @@ const styles = `
     font-weight: 700;
   }
 
+  .results-discipline-side {
+    color: #718096;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
   .results-yellow-card-icon {
     display: inline-block;
     width: 10px;
@@ -506,17 +492,6 @@ const styles = `
     border-radius: 2px;
     background: #f4c542;
     box-shadow: 0 1px 2px rgba(21, 37, 58, .2);
-  }
-
-  .results-match-note {
-    padding: 9px 16px;
-    border-top: 1px solid #f1e2bd;
-    background: #fffaf0;
-    color: #765719;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
   }
 
   .results-match-footer {
@@ -551,65 +526,6 @@ const styles = `
   @keyframes resultsFlash {
     0%, 50% { background: #fff1bf; }
     100% { background: transparent; }
-  }
-
-  .results-bracket {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-    gap: 14px;
-    margin-bottom: 27px;
-  }
-
-  .results-bracket-card {
-    overflow: hidden;
-    border: 1px solid var(--rs-border);
-    border-radius: 11px;
-    background: #fff;
-  }
-
-  .results-bracket-title {
-    padding: 11px 13px;
-    border-bottom: 1px solid var(--rs-border);
-    background: #f7f9fc;
-    color: var(--rs-primary-dark);
-    font-size: 11px;
-    font-weight: 900;
-    text-transform: uppercase;
-  }
-
-  .results-bracket-team {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    padding: 11px 13px;
-    color: #40516a;
-    font-size: 11px;
-    font-weight: 700;
-  }
-
-  .results-bracket-team + .results-bracket-team {
-    border-top: 1px solid #edf0f4;
-  }
-
-  .results-bracket-team.winner {
-    background: #fffbef;
-    color: #8c681d;
-  }
-
-  .results-bracket-score {
-    color: var(--rs-primary-dark);
-    font-size: 13px;
-    font-weight: 900;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .results-bracket-penalties {
-    padding: 8px 13px 10px;
-    border-top: 1px solid #edf0f4;
-    color: #64748b;
-    font-size: 10px;
-    font-weight: 700;
   }
 
   .results-loading {
@@ -1250,13 +1166,16 @@ const Results = ({ mode = 'results' }) => {
 
   /* Render an individual match card. */
   const renderMatch = (match) => {
+    const statusCode = getMatchStatusCode(match);
+    const hasResultStatus = RESULT_STATUSES.has(statusCode) ||
+      (!statusCode && hasMatchResult(match));
     const hasScores =
+      hasResultStatus &&
       match?.home_score !== null &&
       match?.home_score !== undefined &&
       match?.away_score !== null &&
       match?.away_score !== undefined;
 
-    const statusCode = getMatchStatusCode(match);
     const status = hasCustomStatus(match)
       ? String(match.status).trim()
       : isFixturesPage && !statusCode
@@ -1360,25 +1279,22 @@ const Results = ({ mode = 'results' }) => {
             >
               <span className="results-discipline-label">Yellow cards</span>
               <span className="results-discipline-team">
+                <span className="results-discipline-side">Home</span>
                 <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
                 {match.home_yellow_cards}
               </span>
               <span className="results-discipline-team">
+                <span className="results-discipline-side">Away</span>
                 <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
                 {match.away_yellow_cards}
               </span>
             </div>
           )}
 
-        {match?.notes && (
-          <div className="results-match-note">
-            Match update: {match.notes}
-          </div>
-        )}
-
         <div className="results-match-body">
           <div className={`results-team home ${winnerSide === 'home' ? 'winner' : ''}`} title={homeName}>
             {homeName}
+            {winnerSide === 'home' && <span className="results-winner-label">Winner</span>}
           </div>
 
           <div className="results-score-area">
@@ -1407,6 +1323,7 @@ const Results = ({ mode = 'results' }) => {
 
           <div className={`results-team away ${winnerSide === 'away' ? 'winner' : ''}`} title={awayName}>
             {awayName}
+            {winnerSide === 'away' && <span className="results-winner-label">Winner</span>}
           </div>
         </div>
 

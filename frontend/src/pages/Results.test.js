@@ -102,7 +102,9 @@ test('match results show only live and completed outcomes', async () => {
       away_team: { name: 'Amibo' },
       match_date: '2026-11-24',
       kickoff_time: '16:00',
-      venue: 'Ubakala Mini Stadium'
+      venue: 'Ubakala Mini Stadium',
+      home_score: 0,
+      away_score: 0
     }
   ]);
 
@@ -121,6 +123,8 @@ test('match results show only live and completed outcomes', async () => {
   );
   expect(customStatus).toBeInTheDocument();
   expect(customStatus.closest('.results-match-card')).toHaveTextContent('Quarterfinals');
+  expect(customStatus.closest('.results-match-card').querySelector('.results-score'))
+    .not.toBeInTheDocument();
   expect(document.querySelectorAll('.results-match-card')).toHaveLength(4);
   expect(document.querySelector('.results-stage-heading')).not.toBeInTheDocument();
 });
@@ -164,7 +168,9 @@ test('fixtures show only unplayed matches as an ungrouped list with full schedul
       away_team: { name: 'Amibo' },
       match_date: '2026-11-24',
       kickoff_time: '16:00',
-      venue: 'Ubakala Mini Stadium'
+      venue: 'Ubakala Mini Stadium',
+      home_score: 0,
+      away_score: 0
     },
     {
       id: 'finished',
@@ -203,10 +209,13 @@ test('fixtures show only unplayed matches as an ungrouped list with full schedul
   expect(screen.queryByText('Finished Home')).not.toBeInTheDocument();
   expect(screen.queryByText('Live Home')).not.toBeInTheDocument();
   expect(container.querySelectorAll('.results-match-card')).toHaveLength(4);
-  expect(screen.getByText(
+  const postponedStatus = screen.getByText(
     'MATCH POSTPONED PENDING THE OUTCOME OF PROTEST VERDICT',
     { selector: '.results-status' }
-  )).toBeInTheDocument();
+  );
+  expect(postponedStatus).toBeInTheDocument();
+  expect(postponedStatus.closest('.results-match-card').querySelector('.results-score'))
+    .not.toBeInTheDocument();
   expect(container.querySelector('.results-stage-heading')).not.toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Fixtures filters' })).toBeInTheDocument();
 });
