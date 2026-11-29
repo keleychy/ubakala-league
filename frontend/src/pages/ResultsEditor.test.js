@@ -621,3 +621,41 @@ test('reopening a finished match records a reason and resets its status and peri
       expect(storedMatch.away_score).toBe(2);
     });
   });
+
+  test('reports blocked knockout progression after saving a match result', async () => {
+    renderScheduledMatch(scheduledMatch, action => {
+      if (action === 'admin.matches.list') return Promise.resolve([scheduledMatch]);
+      if (action === 'admin.matches.setResult') {
+        return Promise.resolve({
+          progression_conflicts: [{
+            target_match_id: 'qf-22',
+            target_match_number: 22,
+            existing_home_team_id: 'old-home',
+            existing_away_team_id: 'old-away',
+            existing_home_team_name: 'Old Home',
+            existing_away_team_name: 'Old Away',
+            proposed_home_team_id: 'new-home',
+            proposed_away_team_id: 'new-away',
+            proposed_home_team_name: 'New Home',
+            proposed_away_team_name: 'New Away',
+            source: {
+              type: 'qualification',
+              home: 'first A',
+              away: 'second B'
+            },
+            reason: 'Target match is finalized.'
+          }]
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    await screen.findByText('Eagle FC', { selector: '.results-team-name' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Result' }));
+
+    expect(await screen.findByText(/Progression blocked; administrator review required/))
+      .toHaveTextContent('Match 22 (qf-22)');
+    expect(screen.getByRole('status')).toHaveTextContent('Old Home vs Old Away');
+    expect(screen.getByRole('status')).toHaveTextContent('New Home vs New Away');
+    expect(screen.getByRole('status')).toHaveTextContent('first A / second B');
+  });

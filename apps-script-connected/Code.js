@@ -572,7 +572,6 @@ function handleAdminPost_(body, user) {
   }
   if (action === 'admin.matches.list') {
     requireAdminPermission_(user, 'matches');
-    synchronizeActiveSeasonProgression_(user);
     const references = readReferences_();
     return getSheetRecords('Matches')
       .map(record => normalizeMatch_(record, references));
@@ -1124,9 +1123,14 @@ function updateMatchFieldsAndRecalculateQualifications_(
   const match = getSheetRecords('Matches')
     .find(record => String(record.id) === String(id));
   if (!match) return updated;
+  const progressionConflicts = [];
 
   try {
-    recalculateGroupQualifications_(String(match.season_id), user);
+    recalculateGroupQualifications_(
+      String(match.season_id),
+      user,
+      progressionConflicts
+    );
   } catch (error) {
     console.error('Group qualification synchronization failed:', error);
     throw apiError_(
@@ -1136,13 +1140,20 @@ function updateMatchFieldsAndRecalculateQualifications_(
   }
 
   try {
-    recalculateKnockoutProgression_(String(match.season_id), user);
+    recalculateKnockoutProgression_(
+      String(match.season_id),
+      user,
+      progressionConflicts
+    );
   } catch (error) {
     console.error('Knockout progression synchronization failed:', error);
     throw apiError_(
       'The match update was saved, but knockout progression could not be synchronized. ' +
       'Refresh and retry the match update.'
     );
+  }
+  if (progressionConflicts.length > 0) {
+    updated.progression_conflicts = progressionConflicts;
   }
   return updated;
 }
@@ -1174,7 +1185,162 @@ function isGroupStageRecord_(match) {
   return stage === 'GROUP' || stage === 'GROUP_STAGE';
 }
 
-function recalculateGroupQualifications_(seasonId, user) {
+function isProgressionTargetProtected_(match) {
+  const status = String(match.status || '').trim().toUpperCase();
+  const editableStatuses = ['', 'PENDING', 'SCHEDULED'];
+  if (!editableStatuses.includes(status)) return true;
+
+  const recordedFields = [
+    'home_score',
+    'away_score',
+    'home_penalties',
+    'away_penalties',
+    'official_home_score',
+    'official_away_score',
+    'result_type',
+    'awarded_winner_team_id',
+    'award_reason'
+  ];
+  if (recordedFields.some(field =>
+    match[field] !== null &&
+    match[field] !== undefined &&
+    String(match[field]).trim() !== ''
+  )) {
+    return true;
+  }
+
+  const period = String(match.current_period || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+  return Boolean(period && period !== 'NOT_STARTED');
+}
+
+function getProgressionConflictParticipantName_(name, teamId) {
+  const participantName = String(name || '').trim();
+  if (/^(WINNER|LOSER)[\s_-]*(?:MD[\s_-]*)?\d+$/i.test(participantName)) {
+    return String(teamId || '');
+  }
+  return participantName || String(teamId || '');
+}
+
+function applyProgressionParticipantUpdates_(
+  target, updates, user, action, reason, source, proposedNames
+) {
+  const existingHomeId = String(target.home_team_id || '');
+  const existingAwayId = String(target.away_team_id || '');
+  const proposedHomeId = String(
+    Object.prototype.hasOwnProperty.call(updates, 'home_team_id')
+      ? updates.home_team_id || ''
+      : existingHomeId
+  );
+  const proposedAwayId = String(
+    Object.prototype.hasOwnProperty.call(updates, 'away_team_id')
+      ? updates.away_team_id || ''
+      : existingAwayId
+  );
+
+  if (existingHomeId === proposedHomeId && existingAwayId === proposedAwayId) {
+    const nameUpdates = {};
+    const proposedHomeName = String(
+      Object.prototype.hasOwnProperty.call(updates, 'home_team_name')
+        ? updates.home_team_name || ''
+        : proposedNames && proposedNames.home
+          ? proposedNames.home
+          : target.home_team_name || ''
+    );
+    const proposedAwayName = String(
+      Object.prototype.hasOwnProperty.call(updates, 'away_team_name')
+        ? updates.away_team_name || ''
+        : proposedNames && proposedNames.away
+          ? proposedNames.away
+          : target.away_team_name || ''
+    );
+
+    if (
+      proposedHomeName &&
+      String(target.home_team_name || '') !== proposedHomeName
+    ) {
+      nameUpdates.home_team_name = proposedHomeName;
+    }
+    if (
+      proposedAwayName &&
+      String(target.away_team_name || '') !== proposedAwayName
+    ) {
+      nameUpdates.away_team_name = proposedAwayName;
+    }
+    if (Object.keys(nameUpdates).length === 0) {
+      return { outcome: 'none' };
+    }
+    if (isProgressionTargetProtected_(target)) {
+      return { outcome: 'protected_name_only_skipped' };
+    }
+
+    updateRecordFieldsAndAudit_(
+      'Matches',
+      String(target.id),
+      nameUpdates,
+      user,
+      action,
+      reason
+    );
+    Object.assign(target, nameUpdates);
+    return { outcome: 'updated' };
+  }
+
+  if (isProgressionTargetProtected_(target)) {
+    return {
+      outcome: 'conflict',
+      conflict: {
+        target_match_id: String(target.id || ''),
+        target_match_number: target.match_number === undefined
+          ? null
+          : target.match_number,
+        existing_home_team_id: existingHomeId,
+        existing_away_team_id: existingAwayId,
+        existing_home_team_name: getProgressionConflictParticipantName_(
+          target.home_team_name,
+          existingHomeId
+        ),
+        existing_away_team_name: getProgressionConflictParticipantName_(
+          target.away_team_name,
+          existingAwayId
+        ),
+        proposed_home_team_id: proposedHomeId,
+        proposed_away_team_id: proposedAwayId,
+        proposed_home_team_name: String(
+          Object.prototype.hasOwnProperty.call(updates, 'home_team_name')
+            ? updates.home_team_name || ''
+            : proposedNames && proposedNames.home
+              ? proposedNames.home
+              : target.home_team_name || ''
+        ),
+        proposed_away_team_name: String(
+          Object.prototype.hasOwnProperty.call(updates, 'away_team_name')
+            ? updates.away_team_name || ''
+            : proposedNames && proposedNames.away
+              ? proposedNames.away
+              : target.away_team_name || ''
+        ),
+        source: source,
+        reason: 'Target match is not safely editable because its status or recorded match data indicates it has started or been finalized.'
+      }
+    };
+  }
+
+  updateRecordFieldsAndAudit_(
+    'Matches',
+    String(target.id),
+    updates,
+    user,
+    action,
+    reason
+  );
+  Object.assign(target, updates);
+  return { outcome: 'updated' };
+}
+
+function recalculateGroupQualifications_(seasonId, user, progressionConflicts) {
   const groups = getSheetRecords('Groups')
     .map(normalizeGroup_)
     .filter(group => group.season_id === seasonId);
@@ -1427,50 +1593,38 @@ function recalculateGroupQualifications_(seasonId, user) {
     const updates = {};
     if (String(match.home_team_id || '') !== home.id) {
       updates.home_team_id = home.id;
+      updates.home_team_name = home.name;
+    } else if (String(match.home_team_name || '') !== home.name) {
+      updates.home_team_name = home.name;
     }
     if (String(match.away_team_id || '') !== away.id) {
       updates.away_team_id = away.id;
-    }
-    if (String(match.home_team_name || '') !== home.name) {
-      updates.home_team_name = home.name;
-    }
-    if (String(match.away_team_name || '') !== away.name) {
+      updates.away_team_name = away.name;
+    } else if (String(match.away_team_name || '') !== away.name) {
       updates.away_team_name = away.name;
     }
     if (Object.keys(updates).length === 0) return;
 
-    const status = String(match.status || '').trim().toUpperCase();
-    const hasRecordedResult = [
-      match.home_score,
-      match.away_score,
-      match.home_penalties,
-      match.away_penalties,
-      match.official_home_score,
-      match.official_away_score,
-      match.result_type,
-      match.awarded_winner_team_id,
-      match.award_reason
-    ].some(value => value !== '' && value !== null && value !== undefined);
-    if (
-      hasRecordedResult ||
-      (status && !['PENDING', 'SCHEDULED'].includes(status))
-    ) {
-      console.warn(
-        'Qualification changed for knockout match ' + match.id +
-        ', but its saved result or status prevents automatic team replacement.'
-      );
-      return;
-    }
-
-    updateRecordFieldsAndAudit_(
-      'Matches',
-      String(match.id),
+    const result = applyProgressionParticipantUpdates_(
+      match,
       updates,
       user,
       'match.qualification.updated',
-      'Automatically synchronized after a group-stage result or status change'
+      'Automatically synchronized after a group-stage result or status change',
+      {
+        type: 'qualification',
+        home: slots.home.join(' '),
+        away: slots.away.join(' ')
+      }
     );
-    updatedCount += 1;
+    if (result.outcome === 'conflict') {
+      if (progressionConflicts) progressionConflicts.push(result.conflict);
+      console.warn(
+        'Qualification progression blocked for knockout match ' + match.id
+      );
+      return;
+    }
+    if (result.outcome === 'updated') updatedCount += 1;
   });
 
   return updatedCount;
@@ -1484,7 +1638,7 @@ function normalizeQualificationGroupKey_(value) {
     .replace(/[\s_-]+/g, '');
 }
 
-function recalculateKnockoutProgression_(seasonId, user) {
+function recalculateKnockoutProgression_(seasonId, user, progressionConflicts) {
   const seasonMatches = getSheetRecords('Matches')
     .filter(match => String(match.season_id) === seasonId)
     .sort((left, right) =>
@@ -1501,6 +1655,9 @@ function recalculateKnockoutProgression_(seasonId, user) {
   seasonMatches.forEach(target => {
     if (isGroupStageRecord_(target)) return;
 
+    const updates = {};
+    const sources = [];
+    const proposedNames = {};
     ['home', 'away'].forEach(side => {
       const nameField = side + '_team_name';
       const idField = side + '_team_id';
@@ -1513,22 +1670,63 @@ function recalculateKnockoutProgression_(seasonId, user) {
       const teamId = outcome
         ? outcome[placeholder[1].toLowerCase() + '_team_id']
         : '';
-      if (String(target[idField] || '') === String(teamId || '')) return;
+      const resolvedTeamName = source && teamId
+        ? getKnockoutParticipantName_(source, teamId)
+        : '';
+      if (String(target[idField] || '') === String(teamId || '')) {
+        if (
+          resolvedTeamName &&
+          String(target[nameField] || '') !== resolvedTeamName
+        ) {
+          updates[nameField] = resolvedTeamName;
+        }
+        return;
+      }
 
-      updateRecordFieldsAndAudit_(
-        'Matches',
-        String(target.id),
-        { [idField]: teamId || '' },
-        user,
-        'match.knockout.progression.updated',
-        'Automatically synchronized from the completed knockout result'
-      );
-      target[idField] = teamId || '';
-      updatedCount += 1;
+      updates[idField] = teamId || '';
+      updates[nameField] = resolvedTeamName || '';
+      proposedNames[side] = resolvedTeamName || '';
+      sources.push({
+        side: side,
+        reference: placeholder[1].toUpperCase() + ' ' + placeholder[2],
+        source_match_id: source ? String(source.id || '') : '',
+        source_match_number: source ? source.match_number : null,
+        proposed_team_id: teamId || '',
+        proposed_team_name: resolvedTeamName || ''
+      });
     });
+
+    if (Object.keys(updates).length === 0) return;
+    const result = applyProgressionParticipantUpdates_(
+      target,
+      updates,
+      user,
+      'match.knockout.progression.updated',
+      'Automatically synchronized from the completed knockout result',
+      { type: 'knockout_result', references: sources },
+      proposedNames
+    );
+    if (result.outcome === 'conflict') {
+      if (progressionConflicts) progressionConflicts.push(result.conflict);
+      console.warn(
+        'Knockout progression blocked for match ' + target.id
+      );
+      return;
+    }
+    if (result.outcome === 'updated') updatedCount += 1;
   });
 
   return updatedCount;
+}
+
+function getKnockoutParticipantName_(match, teamId) {
+  if (String(match.home_team_id || '') === String(teamId || '')) {
+    return String(match.home_team_name || '');
+  }
+  if (String(match.away_team_id || '') === String(teamId || '')) {
+    return String(match.away_team_name || '');
+  }
+  return '';
 }
 
 function getKnockoutMatchOutcome_(match) {

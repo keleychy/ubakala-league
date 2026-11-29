@@ -66,6 +66,58 @@ function getMatchStatus(match) {
     return String(match.status || 'SCHEDULED').trim().toUpperCase();
 }
 
+function formatProgressionConflictMessage(conflicts) {
+    if (!Array.isArray(conflicts) || conflicts.length === 0) return '';
+
+    const describeParticipant = (name, id) => name || id || 'Unassigned';
+    const descriptions = conflicts.map((conflict) => {
+        const matchLabel = conflict.target_match_number
+            ? `Match ${conflict.target_match_number} (${conflict.target_match_id})`
+            : `Match ${conflict.target_match_id}`;
+        const existing = [
+            describeParticipant(
+                conflict.existing_home_team_name,
+                conflict.existing_home_team_id
+            ),
+            describeParticipant(
+                conflict.existing_away_team_name,
+                conflict.existing_away_team_id
+            )
+        ].join(' vs ');
+        const proposed = [
+            describeParticipant(
+                conflict.proposed_home_team_name,
+                conflict.proposed_home_team_id
+            ),
+            describeParticipant(
+                conflict.proposed_away_team_name,
+                conflict.proposed_away_team_id
+            )
+        ].join(' vs ');
+        const source = conflict.source?.type === 'qualification'
+            ? `Qualification slots ${conflict.source.home} / ${conflict.source.away}`
+            : (conflict.source?.references || [])
+                .map(reference =>
+                    `${reference.reference} from ${reference.source_match_number || reference.source_match_id}`
+                )
+                .join(', ');
+
+        return `${matchLabel}: ${existing} would become ${proposed}.` +
+            `${source ? ` Source: ${source}.` : ''} ${conflict.reason || ''}`;
+    });
+
+    return `Progression blocked; administrator review required. ${descriptions.join(' ')}`;
+}
+
+function withProgressionConflicts(successMessage, result) {
+    const conflictMessage = formatProgressionConflictMessage(
+        result?.progression_conflicts
+    );
+    return conflictMessage
+        ? `${successMessage} ${conflictMessage}`
+        : successMessage;
+}
+
 function getAwardType(match) {
     const storedType = String(match.result_type || '').trim().toUpperCase();
     if (AWARD_TYPES.some((option) => option.value === storedType)) return storedType;
@@ -252,9 +304,9 @@ function MatchRow({ match, onUpdated }) {
         try {
             setSaving(true);
 
-            await callAdminApi('admin.matches.setResult', payload);
+            const result = await callAdminApi('admin.matches.setResult', payload);
 
-            setMessage('Result saved successfully.');
+            setMessage(withProgressionConflicts('Result saved successfully.', result));
 
             window.dispatchEvent(new CustomEvent('match-scores-saved'));
             window.dispatchEvent(new CustomEvent('match-updated'));
@@ -301,13 +353,13 @@ function MatchRow({ match, onUpdated }) {
         try {
             setSavingStatus(true);
 
-            await callAdminApi('admin.matches.setStatus', {
+            const result = await callAdminApi('admin.matches.setStatus', {
                 match_id: match.id,
                 status,
             });
 
             setStatus(status);
-            setMessage('Match status updated.');
+            setMessage(withProgressionConflicts('Match status updated.', result));
 
             window.dispatchEvent(new CustomEvent('match-updated'));
 
@@ -447,7 +499,7 @@ function MatchRow({ match, onUpdated }) {
                 payload.award_reason = awardReasonDetails.trim() || awardType;
             }
 
-            await callAdminApi('admin.matches.markFinished', payload);
+            const result = await callAdminApi('admin.matches.markFinished', payload);
 
             if (status === 'FINISHED' || status === 'AWARDED') setPeriod('ENDED');
             setStatus(status);
@@ -459,7 +511,7 @@ function MatchRow({ match, onUpdated }) {
                 ABANDONED: 'Match marked as abandoned.',
                 VOID: 'Match marked as void.',
             }[status];
-            setMessage(successMessage);
+            setMessage(withProgressionConflicts(successMessage, result));
 
             window.dispatchEvent(new CustomEvent('match-updated'));
 
@@ -507,8 +559,11 @@ function MatchRow({ match, onUpdated }) {
 
         try {
             setSavingFairPlay(true);
-            await callAdminApi('admin.matches.setResult', payload);
-            setMessage('Fair-play card counts saved successfully.');
+            const result = await callAdminApi('admin.matches.setResult', payload);
+            setMessage(withProgressionConflicts(
+                'Fair-play card counts saved successfully.',
+                result
+            ));
             window.dispatchEvent(new CustomEvent('match-scores-saved'));
             window.dispatchEvent(new CustomEvent('match-updated'));
             if (onUpdated) onUpdated();
@@ -528,7 +583,7 @@ function MatchRow({ match, onUpdated }) {
 
         try {
             setReopening(true);
-            await callAdminApi('admin.matches.reopen', {
+            const result = await callAdminApi('admin.matches.reopen', {
                 match_id: match.id,
                 reason: reopenReason.trim(),
             });
@@ -536,7 +591,10 @@ function MatchRow({ match, onUpdated }) {
             setPeriod('NOT_STARTED');
             setReopenFormOpen(false);
             setReopenReason('');
-            setMessage('Match reopened and returned to Scheduled.');
+            setMessage(withProgressionConflicts(
+                'Match reopened and returned to Scheduled.',
+                result
+            ));
             window.dispatchEvent(new CustomEvent('match-updated'));
             if (onUpdated) onUpdated();
         } catch (error) {
