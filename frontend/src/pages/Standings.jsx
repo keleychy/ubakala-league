@@ -1,7 +1,13 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { api, isAppsScriptReadApiEnabled } from '../api/api';
 import { isGroupStageMatch, PUBLIC_CATEGORIES } from '../utils/competition';
-import { getFairPlayPoints, rankGroupStandings } from '../utils/standingsRanking';
+import {
+  getFairPlayPoints,
+  getQualificationResolution,
+  getStandingMatchPoints,
+  isEligibleStandingMatch,
+  rankGroupStandings
+} from '../utils/standingsRanking';
 
 const PERIOD_LABELS = {
   not_started: 'Not started',
@@ -703,6 +709,8 @@ const Standings = () => {
 
         const rows = {};
         const completedGroupMatches = [];
+        let scheduledFixtureCount = 0;
+        let completedFixtureCount = 0;
 
         teamsArr.forEach((t) => {
           let id = null;
@@ -757,15 +765,20 @@ const Standings = () => {
           if (!hid || !aid) return;
           if (!teamIds.includes(hid) || !teamIds.includes(aid)) return;
 
-          const homeScore = m.home_score;
-          const awayScore = m.away_score;
+          const status = String(m.status || '').trim().toUpperCase();
+          if (status === 'CANCELLED' || status === 'VOID') return;
 
-          if (homeScore === null || awayScore === null) return;
+          scheduledFixtureCount += 1;
+          if (!isEligibleStandingMatch(m)) return;
+
+          const homeScore = Number(m.home_score);
+          const awayScore = Number(m.away_score);
 
           const homeRow = rows[hid];
           const awayRow = rows[aid];
 
           if (!homeRow || !awayRow) return;
+          completedFixtureCount += 1;
 
           completedGroupMatches.push({
             home_team_id: String(hid),
@@ -800,19 +813,34 @@ const Standings = () => {
             awayRow.fair_play_matches_recorded += 1;
           }
 
-          if (homeScore > awayScore) {
+          const homePoints = getStandingMatchPoints(m, hid);
+          const awayPoints = getStandingMatchPoints(m, aid);
+          homeRow.points += homePoints || 0;
+          awayRow.points += awayPoints || 0;
+
+          if (status === 'AWARDED') {
+            const awardedWinner = String(
+              m.awarded_winner_team_id || m.awarded_to || ''
+            );
+            if (awardedWinner === String(hid)) {
+              homeRow.wins += 1;
+              awayRow.losses += 1;
+            } else if (awardedWinner === String(aid)) {
+              awayRow.wins += 1;
+              homeRow.losses += 1;
+            } else if (homeScore === awayScore) {
+              homeRow.draws += 1;
+              awayRow.draws += 1;
+            }
+          } else if (homeScore > awayScore) {
             homeRow.wins += 1;
-            homeRow.points += 3;
             awayRow.losses += 1;
           } else if (homeScore < awayScore) {
             awayRow.wins += 1;
-            awayRow.points += 3;
             homeRow.losses += 1;
           } else {
             homeRow.draws += 1;
             awayRow.draws += 1;
-            homeRow.points += 1;
-            awayRow.points += 1;
           }
         });
 
@@ -825,10 +853,21 @@ const Standings = () => {
           standingsArr,
           completedGroupMatches
         );
+        const qualification = getQualificationResolution(
+          standingsArr,
+          completedGroupMatches
+        );
+        const groupComplete =
+          scheduledFixtureCount > 0 &&
+          completedFixtureCount === scheduledFixtureCount;
 
         return {
           group: { id: groupId, name: groupName },
-          standings: rankedStandings
+          standings: rankedStandings,
+          provisional: !groupComplete,
+          qualificationResolved: groupComplete && qualification.resolved,
+          first: qualification.resolved ? qualification.first : null,
+          second: qualification.resolved ? qualification.second : null
         };
       });
 
@@ -900,103 +939,22 @@ const Standings = () => {
   const fetchGroupedRef = useRef(fetchGrouped);
   fetchGroupedRef.current = fetchGrouped;
 
-  // Existing optimistic match-update handling.
+  // Match updates use the full recalculation path. The optimistic standings
+  // logic cannot reproduce awarded winners, fair-play ties or unresolved ties.
   useEffect(() => {
     function onMatchUpdated(e) {
       const updated = e?.detail;
-      if (!updated) return;
+      if (!selectedSeason) return;
 
       const seasonId = updated?.season?.id ?? updated?.season;
-      const md = updated?.matchday ?? null;
+      if (seasonId && String(seasonId) !== String(selectedSeason)) return;
 
-      if (!selectedSeason || String(seasonId) !== String(selectedSeason)) return;
-      if (md !== null && md >= 22) return;
-      if (appliedMatchIdsRef.current.has(updated.id)) return;
-
-      const hid = updated?.home_team?.id ?? updated?.home_team;
-      const aid = updated?.away_team?.id ?? updated?.away_team;
-
-      if (!hid || !aid) return;
-
-      const changed = {};
-
-      const newStandings = (standings || []).map((gblock) => {
-        const newRows = (gblock.standings || []).map((r) => {
-          if (r.team_id !== hid && r.team_id !== aid) {
-            return { ...r };
-          }
-
-          const copy = { ...r };
-          copy.played = (copy.played || 0) + 1;
-
-          const homeScore = Number(updated.home_score ?? 0);
-          const awayScore = Number(updated.away_score ?? 0);
-
-          if (r.team_id === hid) {
-            copy.goals_for = (copy.goals_for || 0) + homeScore;
-            copy.goals_against = (copy.goals_against || 0) + awayScore;
-
-            if (homeScore > awayScore) {
-              copy.wins = (copy.wins || 0) + 1;
-              copy.points = (copy.points || 0) + 3;
-            } else if (homeScore < awayScore) {
-              copy.losses = (copy.losses || 0) + 1;
-            } else {
-              copy.draws = (copy.draws || 0) + 1;
-              copy.points = (copy.points || 0) + 1;
-            }
-          }
-
-          if (r.team_id === aid) {
-            copy.goals_for = (copy.goals_for || 0) + awayScore;
-            copy.goals_against = (copy.goals_against || 0) + homeScore;
-
-            if (awayScore > homeScore) {
-              copy.wins = (copy.wins || 0) + 1;
-              copy.points = (copy.points || 0) + 3;
-            } else if (awayScore < homeScore) {
-              copy.losses = (copy.losses || 0) + 1;
-            } else {
-              copy.draws = (copy.draws || 0) + 1;
-              copy.points = (copy.points || 0) + 1;
-            }
-          }
-
-          copy.goal_diff =
-            (copy.goals_for || 0) - (copy.goals_against || 0);
-
-          changed[copy.team_id] = {
-            goals_for: true,
-            goals_against: true,
-            points: true
-          };
-
-          return copy;
-        });
-
-        newRows.sort(
-          (a, b) =>
-            (b.points || 0) - (a.points || 0) ||
-            (b.goal_diff || 0) - (a.goal_diff || 0) ||
-            (b.goals_for || 0) - (a.goals_for || 0)
-        );
-
-        return { ...gblock, standings: newRows };
-      });
-
-      if (Object.keys(changed).length > 0) {
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
-
-        setFlashMap(changed);
-        setStandings(newStandings);
-
-        timeoutRef.current = setTimeout(() => {
-          setFlashMap({});
-          timeoutRef.current = null;
-        }, FLASH_DURATION);
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
       }
 
-      appliedMatchIdsRef.current.add(updated.id);
+      fetchGroupedRef.current();
 
       try {
         const per = updated?.current_period;
@@ -1021,7 +979,7 @@ const Standings = () => {
       window.removeEventListener('match-updated', onMatchUpdated);
       window.removeEventListener('match-scores-saved', onMatchUpdated);
     };
-  }, [selectedSeason, standings]);
+  }, [selectedSeason]);
 
   useEffect(() => {
     return () => {
@@ -1233,6 +1191,17 @@ const Standings = () => {
                         {groupStandings.length} {groupStandings.length === 1 ? 'TEAM' : 'TEAMS'}
                       </span>
                     </div>
+
+                    {gblock.provisional && (
+                      <div className="standings-alert" role="status">
+                        Provisional standings — outstanding fixtures remain.
+                      </div>
+                    )}
+                    {!gblock.provisional && !gblock.qualificationResolved && (
+                      <div className="standings-alert" role="status">
+                        Qualification unresolved — tie-break criteria have not produced a unique first and second place.
+                      </div>
+                    )}
 
                     {groupStandings.length === 0 ? (
                       <div className="standings-empty-group">

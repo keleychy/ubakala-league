@@ -24,6 +24,54 @@ function awardedWinnerId(match) {
   return String(match.awarded_winner_team_id || match.awarded_to || '');
 }
 
+export function isEligibleStandingMatch(match) {
+  const status = String(match?.status || '').trim().toUpperCase();
+  if (status !== 'FINISHED' && status !== 'AWARDED') return false;
+  const homeScore = match?.home_score;
+  const awayScore = match?.away_score;
+  if (
+    homeScore === '' || homeScore === null || homeScore === undefined ||
+    awayScore === '' || awayScore === null || awayScore === undefined
+  ) return false;
+  if (!Number.isSafeInteger(Number(homeScore)) || !Number.isSafeInteger(Number(awayScore))) {
+    return false;
+  }
+  if (Number(homeScore) < 0 || Number(awayScore) < 0) return false;
+  if (status === 'AWARDED') {
+    return Boolean(awardedWinnerId(match));
+  }
+  return true;
+}
+
+export function getStandingMatchPoints(match, teamId) {
+  if (!isEligibleStandingMatch(match)) return null;
+  const status = String(match.status || '').trim().toUpperCase();
+  const awardedWinner = awardedWinnerId(match);
+  const homeId = String(match.home_team_id ?? match.home_team?.id ?? '');
+  const awayId = String(match.away_team_id ?? match.away_team?.id ?? '');
+  const normalizedTeamId = String(teamId);
+
+  if (status === 'AWARDED') {
+    if (awardedWinner !== homeId && awardedWinner !== awayId) return 0;
+    if (normalizedTeamId === awardedWinner) return 3;
+    return 0;
+  }
+
+  const homeScore = Number(match.home_score);
+  const awayScore = Number(match.away_score);
+  if (normalizedTeamId === homeId) {
+    if (homeScore > awayScore) return 3;
+    if (homeScore === awayScore) return 1;
+    return 0;
+  }
+  if (normalizedTeamId === awayId) {
+    if (awayScore > homeScore) return 3;
+    if (homeScore === awayScore) return 1;
+    return 0;
+  }
+  return 0;
+}
+
 function compareHeadToHead(left, right) {
   return right.head_to_head_points - left.head_to_head_points ||
     right.head_to_head_goal_difference - left.head_to_head_goal_difference ||
@@ -44,7 +92,7 @@ export function getFairPlayPoints(match, side) {
   );
 }
 
-export function rankGroupStandings(teams, completedMatches) {
+function getRankingPartitions(teams, completedMatches) {
   const compareOverall = (left, right) =>
     right.points - left.points ||
     right.goal_diff - left.goal_diff ||
@@ -60,6 +108,7 @@ export function rankGroupStandings(teams, completedMatches) {
     );
 
     completedMatches.forEach(match => {
+      if (!isEligibleStandingMatch(match)) return;
       const homeId = String(match.home_team_id);
       const awayId = String(match.away_team_id);
       if (!tiedTeamIds.has(homeId) || !tiedTeamIds.has(awayId)) return;
@@ -103,22 +152,42 @@ export function rankGroupStandings(teams, completedMatches) {
     );
   };
 
-  return splitTies(teams, compareOverall).flatMap(overallGroup => {
+  const partitions = [];
+  splitTies(teams, compareOverall).forEach(overallGroup => {
     const headToHeadGroups = overallGroup.length > 1
       ? resolveHeadToHeadTies(overallGroup)
       : [overallGroup];
 
-    return headToHeadGroups.flatMap(headToHeadGroup => {
+    headToHeadGroups.forEach(headToHeadGroup => {
       if (
         headToHeadGroup.length < 2 ||
         !headToHeadGroup.every(team => team.fair_play_complete)
       ) {
-        return headToHeadGroup;
+        partitions.push(headToHeadGroup);
+        return;
       }
-      return splitTies(
+      splitTies(
         headToHeadGroup,
         (left, right) => left.fair_play_points - right.fair_play_points
-      ).flat();
+      ).forEach(fairPlayGroup => partitions.push(fairPlayGroup));
     });
   });
+  return partitions;
+}
+
+export function rankGroupStandings(teams, completedMatches) {
+  return getRankingPartitions(teams, completedMatches).flat();
+}
+
+export function getQualificationResolution(teams, completedMatches) {
+  const partitions = getRankingPartitions(teams, completedMatches);
+  const resolved =
+    partitions.length >= 2 &&
+    partitions[0].length === 1 &&
+    partitions[1].length === 1;
+  return {
+    resolved,
+    first: resolved ? partitions[0][0] : null,
+    second: resolved ? partitions[1][0] : null
+  };
 }

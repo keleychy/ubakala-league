@@ -1,4 +1,10 @@
-import { getFairPlayPoints, rankGroupStandings } from './standingsRanking';
+import {
+  getFairPlayPoints,
+  getQualificationResolution,
+  getStandingMatchPoints,
+  isEligibleStandingMatch,
+  rankGroupStandings
+} from './standingsRanking';
 
 function team(id, fairPlayPoints, fairPlayComplete = true) {
   return {
@@ -81,4 +87,97 @@ test('does not treat missing or invalid card counts as zero', () => {
     home_fair_play_direct_red: 0,
     home_fair_play_yellow_direct_red: 0
   }, 'home')).toBeNull();
+});
+
+test('only FINISHED and AWARDED fixtures are eligible', () => {
+  expect(isEligibleStandingMatch({
+    status: 'FINISHED',
+    home_score: 1,
+    away_score: 0
+  })).toBe(true);
+  expect(isEligibleStandingMatch({
+    status: 'AWARDED',
+    awarded_winner_team_id: 'home',
+    home_score: 1,
+    away_score: 0
+  })).toBe(true);
+  expect(isEligibleStandingMatch({
+    status: 'POSTPONED',
+    home_score: 2,
+    away_score: 0
+  })).toBe(false);
+  expect(isEligibleStandingMatch({
+    status: 'CANCELLED',
+    home_score: 1,
+    away_score: 0
+  })).toBe(false);
+  expect(isEligibleStandingMatch({
+    status: 'VOID',
+    home_score: 1,
+    away_score: 0
+  })).toBe(false);
+  expect(isEligibleStandingMatch({
+    status: 'LIVE',
+    home_score: 2,
+    away_score: 1
+  })).toBe(false);
+  expect(isEligibleStandingMatch({
+    status: 'ABANDONED',
+    home_score: 2,
+    away_score: 1
+  })).toBe(false);
+  expect(isEligibleStandingMatch({
+    status: 'FINISHED',
+    home_score: '',
+    away_score: 0
+  })).toBe(false);
+  expect(isEligibleStandingMatch({
+    status: 'FINISHED',
+    home_score: 1.5,
+    away_score: 0
+  })).toBe(false);
+});
+
+test('AWARDED points follow the official winner even when the score conflicts', () => {
+  const match = {
+    status: 'AWARDED',
+    home_team_id: 'home',
+    away_team_id: 'away',
+    home_score: 0,
+    away_score: 2,
+    awarded_winner_team_id: 'home'
+  };
+
+  expect(getStandingMatchPoints(match, 'home')).toBe(3);
+  expect(getStandingMatchPoints(match, 'away')).toBe(0);
+});
+
+test('identifies unresolved and resolved top-two qualification positions', () => {
+  const unresolved = [
+    team('first-tied-a', 0),
+    team('first-tied-b', 0)
+  ];
+  unresolved.forEach(item => {
+    item.points = 3;
+    item.goal_diff = 1;
+    item.goals_for = 1;
+  });
+  const unresolvedMatches = [draw('first-tied-a', 'first-tied-b')];
+
+  expect(getQualificationResolution(unresolved, unresolvedMatches))
+    .toEqual(expect.objectContaining({ resolved: false, first: null, second: null }));
+
+  const resolved = [
+    team('leader', 0),
+    team('runner-up', 0)
+  ];
+  resolved[0].points = 6;
+  resolved[1].points = 3;
+
+  expect(getQualificationResolution(resolved, []))
+    .toEqual(expect.objectContaining({
+      resolved: true,
+      first: expect.objectContaining({ team_id: 'leader' }),
+      second: expect.objectContaining({ team_id: 'runner-up' })
+    }));
 });

@@ -584,6 +584,121 @@ describe('Apps Script knockout progression safety', () => {
     expect(context.updateRecordFieldsAndAudit_).toHaveBeenCalledTimes(1);
   });
 
+  test('CANCELLED and VOID fixtures do not enter the scheduled denominator', () => {
+    const { context, records, target } = createQualificationFixture();
+    records[0].status = 'CANCELLED';
+    records[0].home_score = 9;
+    records[0].away_score = 0;
+    records.push({
+      id: 'replacement-group-match-a',
+      season_id: 'season-1',
+      stage: 'GROUP',
+      status: 'FINISHED',
+      home_team_id: 'a1',
+      away_team_id: 'a2',
+      home_score: 2,
+      away_score: 0,
+      home_fair_play_yellow_only: 0,
+      home_fair_play_second_yellow_red: 0,
+      home_fair_play_direct_red: 0,
+      home_fair_play_yellow_direct_red: 0,
+      away_fair_play_yellow_only: 0,
+      away_fair_play_second_yellow_red: 0,
+      away_fair_play_direct_red: 0,
+      away_fair_play_yellow_direct_red: 0
+    });
+    records[1].status = 'VOID';
+    records[1].home_score = 8;
+    records[1].away_score = 0;
+    records.push({
+      id: 'replacement-group-match-b',
+      season_id: 'season-1',
+      stage: 'GROUP',
+      status: 'FINISHED',
+      home_team_id: 'b1',
+      away_team_id: 'b2',
+      home_score: 1,
+      away_score: 0,
+      home_fair_play_yellow_only: 0,
+      home_fair_play_second_yellow_red: 0,
+      home_fair_play_direct_red: 0,
+      home_fair_play_yellow_direct_red: 0,
+      away_fair_play_yellow_only: 0,
+      away_fair_play_second_yellow_red: 0,
+      away_fair_play_direct_red: 0,
+      away_fair_play_yellow_direct_red: 0
+    });
+
+    const conflicts = [];
+    const updatedCount = context.recalculateGroupQualifications_(
+      'season-1',
+      { email: 'admin@example.com' },
+      conflicts
+    );
+
+    expect(updatedCount).toBe(1);
+    expect(conflicts).toEqual([]);
+    expect(target.home_team_id).toBe('a1');
+    expect(target.away_team_id).toBe('b2');
+  });
+
+  test('AWARDED qualification points follow the official winner when score conflicts', () => {
+    const { context, records, target } = createQualificationFixture();
+    records[0].status = 'AWARDED';
+    records[0].home_score = 2;
+    records[0].away_score = 0;
+    records[0].awarded_winner_team_id = 'a2';
+
+    const conflicts = [];
+    context.recalculateGroupQualifications_(
+      'season-1',
+      { email: 'admin@example.com' },
+      conflicts
+    );
+
+    expect(conflicts).toEqual([]);
+    expect(target.home_team_id).toBe('a2');
+    expect(target.away_team_id).toBe('b2');
+  });
+
+  test('missing, blank and invalid scores do not complete a group', () => {
+    for (const invalidScore of ['', null, 'invalid', -1, 1.5]) {
+      const { context, records, target } = createQualificationFixture();
+      records[0].status = 'FINISHED';
+      records[0].home_score = invalidScore;
+      records[0].away_score = 0;
+
+      const conflicts = [];
+      const updatedCount = context.recalculateGroupQualifications_(
+        'season-1',
+        { email: 'admin@example.com' },
+        conflicts
+      );
+
+      expect(updatedCount).toBe(1);
+      expect(target.home_team_id).toBe('');
+    }
+  });
+
+  test('AWARDED match with no official winner does not complete qualification', () => {
+    const { context, records, target } = createQualificationFixture();
+    records[0].status = 'AWARDED';
+    records[0].home_score = 3;
+    records[0].away_score = 0;
+    records[0].awarded_winner_team_id = '';
+
+    const conflicts = [];
+    const updatedCount = context.recalculateGroupQualifications_(
+      'season-1',
+      { email: 'admin@example.com' },
+      conflicts
+    );
+
+    expect(updatedCount).toBe(1);
+    expect(conflicts).toEqual([]);
+    expect(target.home_team_id).toBe('');
+  });
+
   test('synchronizes qualification team names when IDs are unchanged', () => {
     const { context, target } = createQualificationFixture({
       home_team_id: 'a1',

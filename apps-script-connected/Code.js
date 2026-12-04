@@ -1340,6 +1340,12 @@ function applyProgressionParticipantUpdates_(
   return { outcome: 'updated' };
 }
 
+function isValidStandingScore_(value) {
+  if (value === '' || value === null || value === undefined) return false;
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number >= 0;
+}
+
 function recalculateGroupQualifications_(seasonId, user, progressionConflicts) {
   const groups = getSheetRecords('Groups')
     .map(normalizeGroup_)
@@ -1390,15 +1396,27 @@ function recalculateGroupQualifications_(seasonId, user, progressionConflicts) {
     groupMatches.forEach(match => {
       const homeId = String(match.home_team_id);
       const awayId = String(match.away_team_id);
+
+      const status = String(match.status || '').trim().toUpperCase();
+      if (status === 'CANCELLED' || status === 'VOID') return;
+
       scheduledMatches[homeId] += 1;
       scheduledMatches[awayId] += 1;
 
-      const status = String(match.status || '').trim().toUpperCase();
       if (status !== 'FINISHED' && status !== 'AWARDED') return;
 
-      const homeScore = Number(match.home_score || 0);
-      const awayScore = Number(match.away_score || 0);
-      if (!Number.isFinite(homeScore) || !Number.isFinite(awayScore)) return;
+      if (!isValidStandingScore_(match.home_score) ||
+        !isValidStandingScore_(match.away_score)) return;
+
+      const homeScore = Number(match.home_score);
+      const awayScore = Number(match.away_score);
+
+      const awardedWinner = status === 'AWARDED'
+        ? String(match.awarded_winner_team_id || '')
+        : '';
+      if (status === 'AWARDED' &&
+        awardedWinner !== homeId &&
+        awardedWinner !== awayId) return;
 
       playedMatches[homeId] += 1;
       playedMatches[awayId] += 1;
@@ -1433,9 +1451,6 @@ function recalculateGroupQualifications_(seasonId, user, progressionConflicts) {
           standings[teamId].fair_play_points += value * penalty;
         });
       }
-      const awardedWinner = status === 'AWARDED'
-        ? String(match.awarded_winner_team_id || '')
-        : '';
       if (awardedWinner === homeId) {
         standings[homeId].points += 3;
       } else if (awardedWinner === awayId) {

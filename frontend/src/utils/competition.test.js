@@ -91,6 +91,15 @@ describe('competition compatibility helpers', () => {
     expect(getMatchStage({ match_stage: 'Third Place' })).toBe('THIRD_PLACE');
   });
 
+  test('recognizes both GROUP and legacy group-stage aliases consistently', () => {
+    expect(isGroupStageMatch({ stage: 'GROUP' })).toBe(true);
+    expect(isGroupStageMatch({ stage: 'GROUP STAGE' })).toBe(true);
+    expect(isGroupStageMatch({ stage: 'GROUP_STAGE' })).toBe(true);
+    expect(isGroupStageMatch({ match_stage: 'Group Stage' })).toBe(true);
+    expect(isGroupStageMatch({ stage: 'QF', match_number: 22 })).toBe(false);
+    expect(isGroupStageMatch({ match_number: 4 })).toBe(false);
+  });
+
   test('uses the date-only field for fixture-day grouping', () => {
     expect(getMatchDateKey({
       match_date: '2026-12-20',
@@ -120,7 +129,7 @@ describe('competition compatibility helpers', () => {
   test('prefers explicit match stages when determining group-stage fixtures', () => {
     expect(isGroupStageMatch({ stage: 'GROUP', match_number: 30 })).toBe(true);
     expect(isGroupStageMatch({ stage: 'FINAL', match_number: 1 })).toBe(false);
-    expect(isGroupStageMatch({ matchday: 21 })).toBe(true);
+    expect(isGroupStageMatch({ matchday: 21 })).toBe(false);
     expect(isGroupStageMatch({ matchday: 22 })).toBe(false);
   });
 });

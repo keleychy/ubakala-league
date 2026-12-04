@@ -30,6 +30,7 @@ export function getCompetitionCategoryLabel(category) {
 const STAGE_ALIASES = {
   GROUP: 'GROUP',
   'GROUP STAGE': 'GROUP',
+  'GROUP_STAGE': 'GROUP',
   QF: 'QF',
   QUARTERFINAL: 'QF',
   QUARTERFINALS: 'QF',
@@ -130,10 +131,7 @@ export function isFinalMatch(match) {
 
 export function isGroupStageMatch(match) {
   const stage = getMatchStage(match);
-  if (stage !== null) return stage === 'GROUP';
-
-  const matchday = Number(match?.matchday ?? match?.match_number);
-  return !Number.isFinite(matchday) || matchday < 22;
+  return stage === 'GROUP';
 }
 
 export function getLagosDateKey(value = new Date()) {
