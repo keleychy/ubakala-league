@@ -806,6 +806,8 @@ const isMatchAwarded = (match) => getMatchStatusCode(match) === 'AWARDED';
 
 const isMatchVoid = (match) => getMatchStatusCode(match) === 'VOID';
 
+const isMatchCancelled = (match) => getMatchStatusCode(match) === 'CANCELLED';
+
 const isValidScore = (value) =>
   value !== '' &&
   value !== null &&
@@ -854,6 +856,8 @@ const hasCustomStatus = (match) => {
 const isResultsMatch = (match) => {
   const status = getMatchStatusCode(match);
   return RESULT_STATUSES.has(status) ||
+    status === 'CANCELLED' ||
+    status === 'VOID' ||
     hasCustomStatus(match) ||
     (!status && hasMatchResult(match));
 };
@@ -1270,7 +1274,9 @@ const Results = ({ mode = 'results' }) => {
           </div>
         </div>
 
-        {isValidScore(match?.home_yellow_cards) &&
+        {!isMatchCancelled(match) &&
+          !isMatchVoid(match) &&
+          isValidScore(match?.home_yellow_cards) &&
           isValidScore(match?.away_yellow_cards) &&
           (Number(match.home_yellow_cards) > 0 || Number(match.away_yellow_cards) > 0) && (
             <div
@@ -1341,6 +1347,14 @@ const Results = ({ mode = 'results' }) => {
             This fixture has been declared void.
             {(match?.void_reason || match?.notes) &&
               ` ${match.void_reason || match.notes}`}
+          </div>
+        )}
+
+        {isMatchCancelled(match) && (
+          <div className="results-awarded-info">
+            This fixture has been cancelled.
+            {(match?.cancel_reason || match?.notes) &&
+              ` ${match.cancel_reason || match.notes}`}
           </div>
         )}
 

@@ -2,6 +2,7 @@ import {
   getFairPlayPoints,
   getQualificationResolution,
   getStandingMatchPoints,
+  isValidAwardedWinner,
   isEligibleStandingMatch,
   rankGroupStandings
 } from './standingsRanking';
@@ -97,6 +98,8 @@ test('only FINISHED and AWARDED fixtures are eligible', () => {
   })).toBe(true);
   expect(isEligibleStandingMatch({
     status: 'AWARDED',
+    home_team_id: 'home',
+    away_team_id: 'away',
     awarded_winner_team_id: 'home',
     home_score: 1,
     away_score: 0
@@ -150,6 +153,54 @@ test('AWARDED points follow the official winner even when the score conflicts', 
 
   expect(getStandingMatchPoints(match, 'home')).toBe(3);
   expect(getStandingMatchPoints(match, 'away')).toBe(0);
+});
+
+test('validates AWARDED winners against both participating teams', () => {
+  const validHome = {
+    status: 'AWARDED',
+    home_team_id: 'home',
+    away_team_id: 'away',
+    awarded_winner_team_id: 'home'
+  };
+  const validAway = {
+    status: 'AWARDED',
+    home_team_id: 'home',
+    away_team_id: 'away',
+    awarded_winner_team_id: 'away'
+  };
+  const missingWinner = {
+    status: 'AWARDED',
+    home_team_id: 'home',
+    away_team_id: 'away'
+  };
+  const unrelatedWinner = {
+    status: 'AWARDED',
+    home_team_id: 'home',
+    away_team_id: 'away',
+    awarded_winner_team_id: 'third-team'
+  };
+  const missingParticipantIds = {
+    status: 'AWARDED',
+    home_team_id: '',
+    away_team_id: 'away',
+    awarded_winner_team_id: 'away'
+  };
+
+  expect(isValidAwardedWinner(validHome)).toBe(true);
+  expect(isValidAwardedWinner(validAway)).toBe(true);
+  expect(isValidAwardedWinner(missingWinner)).toBe(false);
+  expect(isValidAwardedWinner(unrelatedWinner)).toBe(false);
+  expect(isValidAwardedWinner(missingParticipantIds)).toBe(false);
+  expect(isEligibleStandingMatch({
+    ...missingWinner,
+    home_score: 1,
+    away_score: 0
+  })).toBe(false);
+  expect(isEligibleStandingMatch({
+    ...unrelatedWinner,
+    home_score: 1,
+    away_score: 0
+  })).toBe(false);
 });
 
 test('identifies unresolved and resolved top-two qualification positions', () => {

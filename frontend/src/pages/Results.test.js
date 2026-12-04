@@ -129,6 +129,53 @@ test('match results show only live and completed outcomes', async () => {
   expect(document.querySelector('.results-stage-heading')).not.toBeInTheDocument();
 });
 
+test('VOID and CANCELLED matches remain visible in results without showing scores or winners', async () => {
+  api.getMatches.mockResolvedValue([
+    {
+      id: 'void-match',
+      status: 'VOID',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      stage: 'GROUP',
+      home_team: { name: 'Void Eagles' },
+      away_team: { name: 'Void Rangers' },
+      home_score: 3,
+      away_score: 0,
+      notes: 'Decision recorded'
+    },
+    {
+      id: 'cancelled-match',
+      status: 'CANCELLED',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      stage: 'QF',
+      home_team: { name: 'Cancelled Eagles' },
+      away_team: { name: 'Cancelled Rangers' },
+      home_score: 2,
+      away_score: 1,
+      notes: 'Fixture cancelled'
+    }
+  ]);
+
+  render(<Results />);
+
+  const voidTeam = await screen.findByText('Void Eagles', {
+    selector: '.results-team.home'
+  });
+  const voidCard = voidTeam.closest('.results-match-card');
+  expect(within(voidCard).getByText('Void')).toBeInTheDocument();
+  expect(within(voidCard).getByText(/declared void/i)).toBeInTheDocument();
+  expect(voidCard.querySelector('.results-score')).not.toBeInTheDocument();
+  expect(within(voidCard).queryByText('Winner')).not.toBeInTheDocument();
+
+  const cancelledTeam = screen.getByText('Cancelled Eagles', {
+    selector: '.results-team.home'
+  });
+  const cancelledCard = cancelledTeam.closest('.results-match-card');
+  expect(within(cancelledCard).getByText('Cancelled')).toBeInTheDocument();
+  expect(within(cancelledCard).getByText(/fixture has been cancelled/i)).toBeInTheDocument();
+  expect(cancelledCard.querySelector('.results-score')).not.toBeInTheDocument();
+  expect(within(cancelledCard).queryByText('Winner')).not.toBeInTheDocument();
+});
+
 test('fixtures show only unplayed matches as an ungrouped list with full schedule details', async () => {
   api.getMatches.mockResolvedValue([
     {
@@ -218,6 +265,36 @@ test('fixtures show only unplayed matches as an ungrouped list with full schedul
     .not.toBeInTheDocument();
   expect(container.querySelector('.results-stage-heading')).not.toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Fixtures filters' })).toBeInTheDocument();
+});
+
+test('VOID and CANCELLED matches are excluded from fixtures', async () => {
+  api.getMatches.mockResolvedValue([
+    {
+      id: 'void-match',
+      status: 'VOID',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      home_team: { name: 'Void Eagles' },
+      away_team: { name: 'Void Rangers' },
+      home_score: 3,
+      away_score: 0
+    },
+    {
+      id: 'cancelled-match',
+      status: 'CANCELLED',
+      season: { id: 'senior-season', category: 'senior_boys' },
+      home_team: { name: 'Cancelled Eagles' },
+      away_team: { name: 'Cancelled Rangers' },
+      home_score: 2,
+      away_score: 1
+    }
+  ]);
+
+  const { container } = render(<Fixtures />);
+
+  expect(await screen.findByText('No upcoming fixtures available')).toBeInTheDocument();
+  expect(screen.queryByText('Void Eagles')).not.toBeInTheDocument();
+  expect(screen.queryByText('Cancelled Eagles')).not.toBeInTheDocument();
+  expect(container.querySelectorAll('.results-match-card')).toHaveLength(0);
 });
 
 test('public results display awarded score, reason, and selected winner', async () => {

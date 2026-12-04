@@ -24,6 +24,20 @@ function awardedWinnerId(match) {
   return String(match.awarded_winner_team_id || match.awarded_to || '');
 }
 
+export function isValidAwardedWinner(match) {
+  const status = String(match?.status || '').trim().toUpperCase();
+  if (status !== 'AWARDED') return false;
+  const homeId = String(match?.home_team_id ?? match?.home_team?.id ?? '').trim();
+  const awayId = String(match?.away_team_id ?? match?.away_team?.id ?? '').trim();
+  const winnerId = awardedWinnerId(match).trim();
+  return Boolean(
+    homeId &&
+    awayId &&
+    winnerId &&
+    (winnerId === homeId || winnerId === awayId)
+  );
+}
+
 export function isEligibleStandingMatch(match) {
   const status = String(match?.status || '').trim().toUpperCase();
   if (status !== 'FINISHED' && status !== 'AWARDED') return false;
@@ -38,7 +52,7 @@ export function isEligibleStandingMatch(match) {
   }
   if (Number(homeScore) < 0 || Number(awayScore) < 0) return false;
   if (status === 'AWARDED') {
-    return Boolean(awardedWinnerId(match));
+    return isValidAwardedWinner(match);
   }
   return true;
 }
