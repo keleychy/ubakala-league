@@ -206,6 +206,12 @@ function checkDatabaseStructure() {
       'id', 'timestamp', 'user_email', 'action',
       'entity_type', 'entity_id', 'old_value',
       'new_value', 'reason'
+    ],
+    TeamDisqualificationEvents: [
+      'event_id', 'decision_id', 'action', 'team_id', 'season_id',
+      'category', 'official_reason', 'effective_date',
+      'decision_reference', 'administrator_email', 'timestamp',
+      'supersedes_event_id', 'notes'
     ]
   };
 
@@ -530,6 +536,15 @@ function handleApiGet(parameters) {
       .filter(match => !seasonId || match.season_id === seasonId);
     return { success: true, data: matches };
   }
+  if (action === 'disqualifications.active') {
+    return {
+      success: true,
+      data: getActiveTeamDisqualifications_(
+        seasonId,
+        optionalText_(parameters.category)
+      )
+    };
+  }
   if (action.indexOf('predictions.') === 0) {
     return {
       success: true,
@@ -583,6 +598,22 @@ function handleAdminPost_(body, user) {
   if (action === 'admin.seasons.list') {
     requireAdminPermission_(user, 'teams');
     return getSheetRecords('Seasons').map(normalizeSeason_);
+  }
+  if (action === 'admin.teamDisqualifications.list') {
+    requireAdminPermission_(user, 'teams');
+    return getTeamDisqualificationHistory_();
+  }
+  if (action === 'admin.teamDisqualifications.create') {
+    requireAdminPermission_(user, 'teams');
+    return createTeamDisqualification_(body, user);
+  }
+  if (action === 'admin.teamDisqualifications.amend') {
+    requireAdminPermission_(user, 'teams');
+    return amendTeamDisqualification_(body, user);
+  }
+  if (action === 'admin.teamDisqualifications.reverse') {
+    requireAdminPermission_(user, 'teams');
+    return reverseTeamDisqualification_(body, user);
   }
   if (action === 'admin.matches.setResult') {
     requireAdminPermission_(user, 'matches');
@@ -870,37 +901,16 @@ function updateRecordFieldsAndAudit_(sheetName, id, updates, user, action, reaso
 }
 
 function appendRecordAndAudit_(sheetName, record, user, action, entityId, reason) {
-  return withAdminWriteLock_(() => {
-    const sheet = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(sheetName);
-    if (!sheet) throw new Error(sheetName + ' sheet not found');
-    const headers = getSheetHeaders_(sheet);
-    Object.keys(record).forEach(field => {
-      if (headers.indexOf(field) < 0 || headers.lastIndexOf(field) !== headers.indexOf(field)) {
-        throw new Error(sheetName + ' sheet must have one ' + field + ' column');
-      }
-    });
-    const rowNumber = sheet.getLastRow() + 1;
-    let writeAttempted = false;
-    try {
-      writeAttempted = true;
-      sheet.getRange(rowNumber, 1, 1, headers.length).setValues([
-        headers.map(header =>
-          Object.prototype.hasOwnProperty.call(record, header) ? record[header] : ''
-        )
-      ]);
-      try {
-        appendAuditLog_(user, action, sheetName, entityId, null, record, reason);
-      } catch (error) {
-        sheet.deleteRow(rowNumber);
-        throw error;
-      }
-      return record;
-    } finally {
-      if (writeAttempted) {
-        invalidateSheetRecordsCache_(sheetName);
-      }
-    }
-  });
+  return withAdminWriteLock_(() =>
+    appendRecordAndAuditUnderLock_(
+      sheetName,
+      record,
+      user,
+      action,
+      entityId,
+      reason
+    )
+  );
 }
 
 function requireRecordId_(body, fieldName) {
@@ -1359,6 +1369,16 @@ function recalculateGroupQualifications_(seasonId, user, progressionConflicts) {
   });
   const seasonMatches = getSheetRecords('Matches')
     .filter(match => String(match.season_id) === seasonId);
+  const season = getSheetRecords('Seasons')
+    .map(normalizeSeason_)
+    .find(item => item.id === seasonId);
+  if (!season) {
+    throw apiError_('The selected season could not be found while recalculating qualifications');
+  }
+  const disqualifiedTeamIds = new Set(
+    getActiveTeamDisqualifications_(seasonId, season.category)
+      .map(decision => decision.team_id)
+  );
   const qualifiersByGroup = Object.create(null);
 
   groups.forEach(group => {
@@ -1369,6 +1389,10 @@ function recalculateGroupQualifications_(seasonId, user, progressionConflicts) {
     if (teamIds.length < 2) return;
 
     const teamIdSet = new Set(teamIds);
+    const eligibleTeamIds = teamIds.filter(teamId =>
+      !disqualifiedTeamIds.has(teamId)
+    );
+    const eligibleTeamIdSet = new Set(eligibleTeamIds);
     const groupMatches = seasonMatches.filter(match =>
       isGroupStageRecord_(match) &&
       teamIdSet.has(String(match.home_team_id || '')) &&
@@ -1400,8 +1424,12 @@ function recalculateGroupQualifications_(seasonId, user, progressionConflicts) {
       const status = String(match.status || '').trim().toUpperCase();
       if (status === 'CANCELLED' || status === 'VOID') return;
 
-      scheduledMatches[homeId] += 1;
-      scheduledMatches[awayId] += 1;
+      const countsTowardCompletion =
+        eligibleTeamIdSet.has(homeId) && eligibleTeamIdSet.has(awayId);
+      if (countsTowardCompletion) {
+        scheduledMatches[homeId] += 1;
+        scheduledMatches[awayId] += 1;
+      }
 
       if (status !== 'FINISHED' && status !== 'AWARDED') return;
 
@@ -1418,8 +1446,10 @@ function recalculateGroupQualifications_(seasonId, user, progressionConflicts) {
         awardedWinner !== homeId &&
         awardedWinner !== awayId) return;
 
-      playedMatches[homeId] += 1;
-      playedMatches[awayId] += 1;
+      if (countsTowardCompletion) {
+        playedMatches[homeId] += 1;
+        playedMatches[awayId] += 1;
+      }
       completedGroupMatches.push({
         home_id: homeId,
         away_id: awayId,
@@ -1465,13 +1495,14 @@ function recalculateGroupQualifications_(seasonId, user, progressionConflicts) {
       }
     });
 
-    const groupIsComplete = teamIds.every(teamId =>
+    const groupIsComplete = eligibleTeamIds.length >= 2 &&
+      eligibleTeamIds.every(teamId =>
       scheduledMatches[teamId] > 0 &&
       playedMatches[teamId] >= scheduledMatches[teamId]
     );
     if (!groupIsComplete) return;
 
-    const rankedTeams = Object.keys(standings).map(teamId => {
+    const rankedTeams = eligibleTeamIds.map(teamId => {
       const team = standings[teamId];
       return Object.assign({}, team, {
         goal_difference: team.goals_for - team.goals_against
@@ -2154,6 +2185,428 @@ function findSeasonForTeam_(category, seasonId) {
     throw apiError_('The selected season does not match the selected category');
   }
   return season;
+}
+
+function getActiveTeamDisqualifications_(seasonId, category) {
+  const selectedSeasonId = optionalText_(seasonId);
+  const selectedCategory = optionalText_(category)?.toLowerCase();
+  const activeSeasonsById = new Map(
+    getSheetRecords('Seasons')
+      .map(normalizeSeason_)
+      .filter(season => season.active && !season.archived)
+      .map(season => [season.id, season])
+  );
+  return getTeamDisqualificationDecisionStates_(
+    getTeamDisqualificationEvents_()
+  )
+    .filter(decision => {
+      const event = decision.current_event;
+      const season = activeSeasonsById.get(event.season_id);
+      return decision.active &&
+        Boolean(season) &&
+        season.category === event.category &&
+        (!selectedSeasonId || event.season_id === selectedSeasonId) &&
+        (!selectedCategory || event.category === selectedCategory);
+    })
+    .map(decision => ({
+      decision_id: decision.decision_id,
+      team_id: decision.current_event.team_id,
+      season_id: decision.current_event.season_id,
+      category: decision.current_event.category,
+      effective_date: decision.current_event.effective_date
+    }));
+}
+
+function getTeamDisqualificationHistory_() {
+  const events = getTeamDisqualificationEvents_()
+    .map(normalizeTeamDisqualificationEvent_);
+  const decisions = getTeamDisqualificationDecisionStates_(events);
+  const latestEventIds = new Set(
+    decisions.map(decision => decision.current_event.event_id)
+  );
+  const activeDecisionIds = new Set(
+    decisions.filter(decision => decision.active).map(decision => decision.decision_id)
+  );
+  return {
+    events: events.map(event => Object.assign({}, event, {
+      is_latest_event: latestEventIds.has(event.event_id),
+      decision_active: activeDecisionIds.has(event.decision_id)
+    })),
+    active_decisions: decisions
+      .filter(decision => decision.active)
+      .map(decision => decision.current_event)
+  };
+}
+
+function getTeamDisqualificationEvents_() {
+  const sheet = SpreadsheetApp.openById(SPREADSHEET_ID)
+    .getSheetByName('TeamDisqualificationEvents');
+  if (!sheet) {
+    throw apiError_(
+      'TeamDisqualificationEvents sheet is required; no sheet was created. Request approval before provisioning it.'
+    );
+  }
+  return getSheetRecords('TeamDisqualificationEvents');
+}
+
+function normalizeTeamDisqualificationEvent_(record) {
+  return {
+    event_id: requiredId_(record.event_id, 'TeamDisqualificationEvents.event_id'),
+    decision_id: requiredId_(record.decision_id, 'TeamDisqualificationEvents.decision_id'),
+    action: requiredText_(record.action, 'TeamDisqualificationEvents.action').toUpperCase(),
+    team_id: requiredId_(record.team_id, 'TeamDisqualificationEvents.team_id'),
+    season_id: requiredId_(record.season_id, 'TeamDisqualificationEvents.season_id'),
+    category: requiredText_(record.category, 'TeamDisqualificationEvents.category').toLowerCase(),
+    official_reason: requiredText_(
+      record.official_reason,
+      'TeamDisqualificationEvents.official_reason'
+    ),
+    effective_date: normalizeTeamDisqualificationDate_(record.effective_date),
+    decision_reference: requiredText_(
+      record.decision_reference,
+      'TeamDisqualificationEvents.decision_reference'
+    ),
+    administrator_email: requiredText_(
+      record.administrator_email,
+      'TeamDisqualificationEvents.administrator_email'
+    ),
+    timestamp: requiredText_(record.timestamp, 'TeamDisqualificationEvents.timestamp'),
+    supersedes_event_id: optionalText_(record.supersedes_event_id),
+    notes: optionalText_(record.notes)
+  };
+}
+
+function normalizeTeamDisqualificationDate_(value) {
+  const date = optionalText_(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+  if (!match) {
+    throw apiError_('effective_date must use YYYY-MM-DD');
+  }
+  const parsed = new Date(Date.UTC(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3])
+  ));
+  if (
+    parsed.getUTCFullYear() !== Number(match[1]) ||
+    parsed.getUTCMonth() !== Number(match[2]) - 1 ||
+    parsed.getUTCDate() !== Number(match[3])
+  ) {
+    throw apiError_('effective_date is not a valid date');
+  }
+  const competitionDate = Utilities.formatDate(
+    new Date(),
+    'Africa/Lagos',
+    'yyyy-MM-dd'
+  );
+  if (date > competitionDate) {
+    throw apiError_('effective_date cannot be in the future');
+  }
+  return date;
+}
+
+function getTeamDisqualificationDecisionStates_(records) {
+  const normalized = records.map(normalizeTeamDisqualificationEvent_);
+  const eventIds = new Set();
+  const byDecision = new Map();
+  normalized.forEach(event => {
+    if (eventIds.has(event.event_id)) {
+      throw apiError_('Disqualification history contains a duplicate event_id');
+    }
+    eventIds.add(event.event_id);
+    if (!byDecision.has(event.decision_id)) {
+      byDecision.set(event.decision_id, []);
+    }
+    byDecision.get(event.decision_id).push(event);
+  });
+
+  const decisions = [];
+  byDecision.forEach((events, decisionId) => {
+    const roots = events.filter(event =>
+      event.action === 'DISQUALIFY' && !event.supersedes_event_id
+    );
+    if (roots.length !== 1) {
+      throw apiError_('Disqualification history contains an invalid decision chain');
+    }
+    const visited = new Set([roots[0].event_id]);
+    let current = roots[0];
+    while (true) {
+      const nextEvents = events.filter(event =>
+        event.supersedes_event_id === current.event_id
+      );
+      if (nextEvents.length > 1) {
+        throw apiError_('Disqualification history contains a branched decision chain');
+      }
+      if (nextEvents.length === 0) break;
+
+      const next = nextEvents[0];
+      if (
+        !['AMEND', 'REVERSE'].includes(next.action) ||
+        next.decision_id !== decisionId ||
+        next.team_id !== current.team_id ||
+        next.season_id !== current.season_id ||
+        next.category !== current.category ||
+        visited.has(next.event_id) ||
+        current.action === 'REVERSE'
+      ) {
+        throw apiError_('Disqualification history contains an invalid decision amendment');
+      }
+      visited.add(next.event_id);
+      current = next;
+    }
+    if (visited.size !== events.length) {
+      throw apiError_('Disqualification history contains an unlinked decision event');
+    }
+    decisions.push({
+      decision_id: decisionId,
+      original_event: roots[0],
+      current_event: current,
+      active: current.action !== 'REVERSE'
+    });
+  });
+
+  const activeScopes = new Set();
+  decisions.filter(decision => decision.active).forEach(decision => {
+    const event = decision.current_event;
+    const scope = [event.season_id, event.category, event.team_id].join('|');
+    if (activeScopes.has(scope)) {
+      throw apiError_('More than one active disqualification exists for the selected team and competition');
+    }
+    activeScopes.add(scope);
+  });
+  return decisions;
+}
+
+function validateTeamDisqualificationInput_(body, user) {
+  const category = requiredText_(body.category, 'category').toLowerCase();
+  const season = findSeasonForTeam_(category, body.season_id);
+  if (!season.active || season.archived) {
+    throw apiError_('Disqualification decisions can only be recorded for an active, unarchived season');
+  }
+  const teamId = requiredId_(body.team_id, 'team_id');
+  const team = getSheetRecords('Teams')
+    .map(normalizeTeam_)
+    .find(item => item.id === teamId);
+  if (!team) {
+    throw apiError_('The selected team does not exist');
+  }
+  if (!findTeamAssignment_(season.id, teamId)) {
+    throw apiError_('The selected team is not assigned to the selected season');
+  }
+  const officialReason = requiredText_(body.official_reason, 'official_reason');
+  const decisionReference = requiredText_(body.decision_reference, 'decision_reference');
+  const notes = optionalText_(body.notes);
+  if (officialReason.length > 1000 || decisionReference.length > 200) {
+    throw apiError_('The official reason or decision reference is too long');
+  }
+  if (notes && notes.length > 2000) {
+    throw apiError_('notes is too long');
+  }
+  return {
+    team_id: teamId,
+    season_id: season.id,
+    category: category,
+    official_reason: officialReason,
+    effective_date: normalizeTeamDisqualificationDate_(body.effective_date),
+    decision_reference: decisionReference,
+    administrator_email: requiredText_(user.email, 'administrator email'),
+    notes: notes
+  };
+}
+
+function createTeamDisqualification_(body, user) {
+  const event = withAdminWriteLock_(() => {
+    const input = validateTeamDisqualificationInput_(body, user);
+    const currentDecisions = getTeamDisqualificationDecisionStates_(
+      getTeamDisqualificationEvents_()
+    );
+    if (currentDecisions.some(decision =>
+      decision.active &&
+      decision.current_event.team_id === input.team_id &&
+      decision.current_event.season_id === input.season_id &&
+      decision.current_event.category === input.category
+    )) {
+      throw apiError_('This team already has an active disqualification in the selected competition');
+    }
+    const record = createTeamDisqualificationEvent_(
+      'DISQUALIFY',
+      input,
+      Utilities.getUuid(),
+      null
+    );
+    return appendTeamDisqualificationEventUnderLock_(
+      record,
+      user,
+      'team.disqualification.created'
+    );
+  });
+  return recalculateAfterTeamDisqualification_(event, user);
+}
+
+function amendTeamDisqualification_(body, user) {
+  const event = withAdminWriteLock_(() => {
+    const input = validateTeamDisqualificationInput_(body, user);
+    const decisionId = requiredId_(body.decision_id, 'decision_id');
+    const supersedesEventId = requiredId_(body.supersedes_event_id, 'supersedes_event_id');
+    const decision = getTeamDisqualificationDecisionStates_(
+      getTeamDisqualificationEvents_()
+    ).find(item => item.decision_id === decisionId);
+    if (
+      !decision ||
+      !decision.active ||
+      decision.current_event.event_id !== supersedesEventId
+    ) {
+      throw apiError_('Only the latest event of an active disqualification can be amended');
+    }
+    assertDisqualificationScopeMatches_(input, decision.current_event);
+    const record = createTeamDisqualificationEvent_(
+      'AMEND',
+      input,
+      decisionId,
+      supersedesEventId
+    );
+    return appendTeamDisqualificationEventUnderLock_(
+      record,
+      user,
+      'team.disqualification.amended'
+    );
+  });
+  return recalculateAfterTeamDisqualification_(event, user);
+}
+
+function reverseTeamDisqualification_(body, user) {
+  const event = withAdminWriteLock_(() => {
+    const input = validateTeamDisqualificationInput_(body, user);
+    const decisionId = requiredId_(body.decision_id, 'decision_id');
+    const supersedesEventId = requiredId_(body.supersedes_event_id, 'supersedes_event_id');
+    const decision = getTeamDisqualificationDecisionStates_(
+      getTeamDisqualificationEvents_()
+    ).find(item => item.decision_id === decisionId);
+    if (
+      !decision ||
+      !decision.active ||
+      decision.current_event.event_id !== supersedesEventId
+    ) {
+      throw apiError_('Only the latest event of an active disqualification can be reversed');
+    }
+    assertDisqualificationScopeMatches_(input, decision.current_event);
+    const record = createTeamDisqualificationEvent_(
+      'REVERSE',
+      input,
+      decisionId,
+      supersedesEventId
+    );
+    return appendTeamDisqualificationEventUnderLock_(
+      record,
+      user,
+      'team.disqualification.reversed'
+    );
+  });
+  return recalculateAfterTeamDisqualification_(event, user);
+}
+
+function assertDisqualificationScopeMatches_(input, currentEvent) {
+  if (
+    input.team_id !== currentEvent.team_id ||
+    input.season_id !== currentEvent.season_id ||
+    input.category !== currentEvent.category
+  ) {
+    throw apiError_('A disqualification amendment must keep the original team, category, and season');
+  }
+}
+
+function createTeamDisqualificationEvent_(action, input, decisionId, supersedesEventId) {
+  return {
+    event_id: Utilities.getUuid(),
+    decision_id: decisionId,
+    action: action,
+    team_id: input.team_id,
+    season_id: input.season_id,
+    category: input.category,
+    official_reason: input.official_reason,
+    effective_date: input.effective_date,
+    decision_reference: input.decision_reference,
+    administrator_email: input.administrator_email,
+    timestamp: new Date().toISOString(),
+    supersedes_event_id: supersedesEventId || '',
+    notes: input.notes || ''
+  };
+}
+
+function appendTeamDisqualificationEventUnderLock_(record, user, action) {
+  const spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const sheet = spreadsheet.getSheetByName('TeamDisqualificationEvents');
+  if (!sheet) {
+    throw apiError_(
+      'TeamDisqualificationEvents sheet is required; no sheet was created. Request approval before provisioning it.'
+    );
+  }
+  if (!spreadsheet.getSheetByName('AuditLog')) {
+    throw apiError_(
+      'AuditLog sheet is required for disqualification decisions; no sheet was created.'
+    );
+  }
+  return appendRecordAndAuditUnderLock_(
+    'TeamDisqualificationEvents',
+    record,
+    user,
+    action,
+    record.decision_id,
+    record.official_reason
+  );
+}
+
+function appendRecordAndAuditUnderLock_(sheetName, record, user, action, entityId, reason) {
+  const sheet = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(sheetName);
+  if (!sheet) throw new Error(sheetName + ' sheet not found');
+  const headers = getSheetHeaders_(sheet);
+  Object.keys(record).forEach(field => {
+    if (headers.indexOf(field) < 0 || headers.lastIndexOf(field) !== headers.indexOf(field)) {
+      throw new Error(sheetName + ' sheet must have one ' + field + ' column');
+    }
+  });
+  const rowNumber = sheet.getLastRow() + 1;
+  let writeAttempted = false;
+  try {
+    writeAttempted = true;
+    sheet.getRange(rowNumber, 1, 1, headers.length).setValues([
+      headers.map(header =>
+        Object.prototype.hasOwnProperty.call(record, header) ? record[header] : ''
+      )
+    ]);
+    try {
+      appendAuditLog_(user, action, sheetName, entityId, null, record, reason);
+    } catch (error) {
+      sheet.deleteRow(rowNumber);
+      throw error;
+    }
+    return record;
+  } finally {
+    if (writeAttempted) {
+      invalidateSheetRecordsCache_(sheetName);
+    }
+  }
+}
+
+function recalculateAfterTeamDisqualification_(event, user) {
+  const progressionConflicts = [];
+  try {
+    recalculateGroupQualifications_(event.season_id, user, progressionConflicts);
+    recalculateKnockoutProgression_(event.season_id, user, progressionConflicts);
+    return {
+      event: event,
+      progression_conflicts: progressionConflicts,
+      recalculation_error: null
+    };
+  } catch (error) {
+    console.error('Team disqualification progression synchronization failed:', error);
+    return {
+      event: event,
+      progression_conflicts: progressionConflicts,
+      recalculation_error:
+        'The decision was recorded, but standings or knockout progression could not be recalculated. Administrator review is required.'
+    };
+  }
 }
 
 function findGroupForTeam_(seasonId, groupName) {

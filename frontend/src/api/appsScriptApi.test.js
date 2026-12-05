@@ -78,6 +78,30 @@ describe('Apps Script read API', () => {
     expect(matchesUrl.searchParams.get('season_id')).toBe('UFC26-INTERMEDIATE');
   });
 
+  test('loads scoped active disqualification decisions and rejects malformed rows', async () => {
+    const fetchImpl = jest.fn()
+      .mockResolvedValueOnce(response([{
+        decision_id: 'decision-1',
+        team_id: 'TEAM-1',
+        season_id: 'season-girls',
+        category: 'girls',
+        effective_date: '2026-04-04'
+      }]))
+      .mockResolvedValueOnce(response([{ team_id: '' }]));
+    const client = createAppsScriptApi(endpoint, fetchImpl);
+
+    await expect(client.getActiveTeamDisqualifications({
+      season_id: 'season-girls',
+      category: 'girls'
+    })).resolves.toMatchObject([{ team_id: 'TEAM-1', season_id: 'season-girls' }]);
+    const requestUrl = new URL(fetchImpl.mock.calls[0][0]);
+    expect(requestUrl.searchParams.get('action')).toBe('disqualifications.active');
+    expect(requestUrl.searchParams.get('season_id')).toBe('season-girls');
+    expect(requestUrl.searchParams.get('category')).toBe('girls');
+    await expect(client.getActiveTeamDisqualifications())
+      .rejects.toThrow(/invalid shape/i);
+  });
+
   test('requests team profile schema with the existing teams read and normalizes its status', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(response({
       teams: [{

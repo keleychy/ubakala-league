@@ -390,6 +390,28 @@ export function createAppsScriptApi(baseUrl, fetchImpl = fetch) {
         ? matches.filter(match => match.season_id === selectedSeason)
         : matches;
     },
+    async getActiveTeamDisqualifications(parameters = {}) {
+      const decisions = requireArray(
+        await getAction('disqualifications.active', {
+          season_id: parameters.season_id,
+          category: parameters.category
+        }),
+        'active team disqualifications'
+      );
+      return decisions.map((decision, index) => {
+        if (
+          !decision ||
+          typeof decision.team_id !== 'string' ||
+          typeof decision.season_id !== 'string' ||
+          typeof decision.category !== 'string'
+        ) {
+          throw new Error(
+            `Active team disqualification ${index + 1} has an invalid shape`
+          );
+        }
+        return decision;
+      });
+    },
     async getNews() {
       return requireArray(await getAction('news'), 'news')
         .map(normalizeNews)

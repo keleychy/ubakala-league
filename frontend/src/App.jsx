@@ -15,6 +15,7 @@ import AdminLogin from './pages/AdminLogin';
 import AdminDashboard from './pages/AdminDashboard';
 import TeamProfile from './pages/TeamProfile';
 import TeamProfilesAdmin from './pages/TeamProfilesAdmin';
+import TeamDisqualificationsAdmin from './pages/TeamDisqualificationsAdmin';
 import NewsUploader from './pages/NewsUploader';
 import ResultsEditor from './pages/ResultsEditor';
 import RequireAuth from './components/RequireAuth';
@@ -151,6 +152,11 @@ export default function App() {
                 <Route path="/team-profiles" element={
                   <RequireAuth allowedRoles={['admin']}>
                     <TeamProfilesAdmin />
+                  </RequireAuth>
+                } />
+                <Route path="/team-disqualifications" element={
+                  <RequireAuth allowedRoles={['admin']}>
+                    <TeamDisqualificationsAdmin />
                   </RequireAuth>
                 } />
                 <Route path="/admin-predictions" element={

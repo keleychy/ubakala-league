@@ -672,22 +672,39 @@ const Standings = () => {
       let data;
       let groupsWithTeams;
       let matches;
+      let activeDisqualifications;
 
       if (isAppsScriptReadApiEnabled()) {
-        [groupsWithTeams, matches] = await Promise.all([
+        [groupsWithTeams, matches, activeDisqualifications] = await Promise.all([
           api.getGroupsWithTeams(selectedSeason),
-          api.getMatches({ season: selectedSeason })
+          api.getMatches({ season: selectedSeason }),
+          api.getActiveTeamDisqualifications({
+            season_id: selectedSeason,
+            category
+          })
         ]);
         data = [];
       } else {
-        [data, groupsWithTeams, matches] = await Promise.all([
+        [data, groupsWithTeams, matches, activeDisqualifications] = await Promise.all([
           api.getGroupedStandings(selectedSeason, category),
           api.getGroupsWithTeams(selectedSeason),
-          api.getMatches({ season: selectedSeason })
+          api.getMatches({ season: selectedSeason }),
+          api.getActiveTeamDisqualifications({
+            season_id: selectedSeason,
+            category
+          })
         ]);
       }
 
       const newData = data || [];
+      const disqualifiedTeamIds = new Set(
+        (activeDisqualifications || [])
+          .filter(decision =>
+            decision.season_id === selectedSeason &&
+            decision.category?.toLowerCase() === category.toLowerCase()
+          )
+          .map(decision => decision.team_id)
+      );
 
       const recomputed = (groupsWithTeams || []).map((g) => {
         const groupId = g?.group?.id ?? g?.group ?? g?.id ?? g?.group_id ?? null;
@@ -711,6 +728,10 @@ const Standings = () => {
         const completedGroupMatches = [];
         let scheduledFixtureCount = 0;
         let completedFixtureCount = 0;
+        const eligibleTeamIds = teamIds.filter(teamId =>
+          !disqualifiedTeamIds.has(teamId)
+        );
+        const eligibleTeamIdSet = new Set(eligibleTeamIds);
 
         teamsArr.forEach((t) => {
           let id = null;
@@ -768,7 +789,9 @@ const Standings = () => {
           const status = String(m.status || '').trim().toUpperCase();
           if (status === 'CANCELLED' || status === 'VOID') return;
 
-          scheduledFixtureCount += 1;
+          const countsTowardCompletion =
+            eligibleTeamIdSet.has(hid) && eligibleTeamIdSet.has(aid);
+          if (countsTowardCompletion) scheduledFixtureCount += 1;
           if (!isEligibleStandingMatch(m)) return;
 
           const homeScore = Number(m.home_score);
@@ -778,7 +801,7 @@ const Standings = () => {
           const awayRow = rows[aid];
 
           if (!homeRow || !awayRow) return;
-          completedFixtureCount += 1;
+          if (countsTowardCompletion) completedFixtureCount += 1;
 
           completedGroupMatches.push({
             home_team_id: String(hid),
@@ -844,7 +867,9 @@ const Standings = () => {
           }
         });
 
-        const standingsArr = Object.values(rows).map((r) => ({
+        const standingsArr = Object.values(rows)
+          .filter(row => eligibleTeamIdSet.has(row.team_id))
+          .map((r) => ({
           ...r,
           goal_diff: r.goals_for - r.goals_against
         }));
@@ -858,6 +883,7 @@ const Standings = () => {
           completedGroupMatches
         );
         const groupComplete =
+          eligibleTeamIds.length >= 2 &&
           scheduledFixtureCount > 0 &&
           completedFixtureCount === scheduledFixtureCount;
 
@@ -972,14 +998,36 @@ const Standings = () => {
       }
     }
 
+    function onTeamDisqualificationUpdated(event) {
+      const update = event?.detail;
+      if (!selectedSeason) return;
+      if (
+        update?.season_id &&
+        String(update.season_id) !== String(selectedSeason)
+      ) return;
+      if (
+        update?.category &&
+        update.category.toLowerCase() !== category.toLowerCase()
+      ) return;
+      fetchGroupedRef.current();
+    }
+
     window.addEventListener('match-updated', onMatchUpdated);
     window.addEventListener('match-scores-saved', onMatchUpdated);
+    window.addEventListener(
+      'team-disqualification-updated',
+      onTeamDisqualificationUpdated
+    );
 
     return () => {
       window.removeEventListener('match-updated', onMatchUpdated);
       window.removeEventListener('match-scores-saved', onMatchUpdated);
+      window.removeEventListener(
+        'team-disqualification-updated',
+        onTeamDisqualificationUpdated
+      );
     };
-  }, [selectedSeason]);
+  }, [selectedSeason, category]);
 
   useEffect(() => {
     return () => {

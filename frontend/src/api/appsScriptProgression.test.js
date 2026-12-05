@@ -11,11 +11,20 @@ const appsScriptPath = path.resolve(
   'Code.js'
 );
 
-function createAppsScriptContext(records = [], groups = [], assignments = [], teams = []) {
+function createAppsScriptContext(
+  records = [],
+  groups = [],
+  assignments = [],
+  teams = [],
+  disqualificationEvents = []
+) {
   const context = { console: { warn: jest.fn(), error: jest.fn(), log: jest.fn() } };
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(appsScriptPath, 'utf8'), context);
 
+  context.Utilities = {
+    formatDate: jest.fn(() => '2026-04-04')
+  };
   context.normalizeGroup_ = value => value;
   context.normalizeTeamGroup_ = value => value;
   context.normalizeTeam_ = value => value;
@@ -24,8 +33,16 @@ function createAppsScriptContext(records = [], groups = [], assignments = [], te
     Groups: groups,
     TeamGroups: assignments,
     Teams: teams,
-    Seasons: []
+    Seasons: [{
+      id: 'season-1',
+      name: 'Test Season',
+      category: 'girls',
+      active: true,
+      archived: false
+    }],
+    TeamDisqualificationEvents: disqualificationEvents
   })[sheetName] || []);
+  context.getTeamDisqualificationEvents_ = jest.fn(() => disqualificationEvents);
   context.updateRecordFieldsAndAudit_ = jest.fn((sheetName, id, updates) => {
     const record = records.find(item => String(item.id) === String(id));
     Object.assign(record, updates);
@@ -145,6 +162,81 @@ function createQualificationFixture(targetOverrides = {}) {
     context: createAppsScriptContext(records, groups, assignments, teams),
     records,
     target
+  };
+}
+
+function createCategoryDisqualificationFixture(events) {
+  const groups = [
+    { id: 'group-a', season_id: 'season-1', name: 'A' },
+    { id: 'group-b', season_id: 'season-1', name: 'B' }
+  ];
+  const assignments = [
+    ['group-a', 'a1'], ['group-a', 'a2'],
+    ['group-b', 'laguru'], ['group-b', 'amibo'],
+    ['group-b', 'amuzu'], ['group-b', 'ezunerim']
+  ].map(([groupId, teamId]) => ({
+    id: `${groupId}-${teamId}`,
+    season_id: 'season-1',
+    group_id: groupId,
+    team_id: teamId
+  }));
+  const teams = [
+    { id: 'a1', name: 'Alpha FC' },
+    { id: 'a2', name: 'Apex FC' },
+    { id: 'laguru', name: 'Laguru' },
+    { id: 'amibo', name: 'Amibo FC' },
+    { id: 'amuzu', name: 'Amuzu FC' },
+    { id: 'ezunerim', name: 'Ezunerim' }
+  ];
+  const zeroCards = Object.fromEntries([
+    'home_fair_play_yellow_only',
+    'home_fair_play_second_yellow_red',
+    'home_fair_play_direct_red',
+    'home_fair_play_yellow_direct_red',
+    'away_fair_play_yellow_only',
+    'away_fair_play_second_yellow_red',
+    'away_fair_play_direct_red',
+    'away_fair_play_yellow_direct_red'
+  ].map(field => [field, 0]));
+  const groupResults = [
+    ['a1', 'a2', 2, 1],
+    ['laguru', 'amibo', 1, 0],
+    ['laguru', 'amuzu', 2, 0],
+    ['laguru', 'ezunerim', 1, 0],
+    ['ezunerim', 'amibo', 3, 0],
+    ['ezunerim', 'amuzu', 2, 0],
+    ['amibo', 'amuzu', 1, 0]
+  ].map(([home, away, homeScore, awayScore], index) => ({
+    id: `group-result-${index}`,
+    season_id: 'season-1',
+    stage: 'GROUP',
+    status: 'FINISHED',
+    home_team_id: home,
+    away_team_id: away,
+    home_score: homeScore,
+    away_score: awayScore,
+    ...zeroCards
+  }));
+  const target = makeMatch({
+    id: 'quarterfinal',
+    season_id: 'season-1',
+    match_number: 22,
+    stage: 'QF',
+    home_team_name: '1st A',
+    away_team_name: '2nd B'
+  });
+  const records = [...groupResults, target];
+  return {
+    records,
+    groupResults,
+    target,
+    context: createAppsScriptContext(
+      records,
+      groups,
+      assignments,
+      teams,
+      events
+    )
   };
 }
 
@@ -564,6 +656,193 @@ describe('Apps Script knockout progression safety', () => {
         home: 'first A',
         away: 'second B'
       }
+    });
+  });
+
+  describe('category-scoped team disqualification progression', () => {
+    const event = (overrides = {}) => ({
+      event_id: 'event-1',
+      decision_id: 'decision-1',
+      action: 'DISQUALIFY',
+      team_id: 'amibo',
+      season_id: 'season-1',
+      category: 'girls',
+      official_reason: 'Official decision',
+      effective_date: '2026-04-04',
+      decision_reference: 'Verdict 1',
+      administrator_email: 'admin@example.com',
+      timestamp: '2026-04-04T10:00:00.000Z',
+      supersedes_event_id: '',
+      notes: '',
+      ...overrides
+    });
+
+    test('no team is automatically disqualified by its name or ID', () => {
+      const context = createAppsScriptContext(
+        [],
+        [],
+        [],
+        [
+          { id: 'TEAM-AMIBO', name: 'Amibo FC' },
+          { id: 'TEAM-AMUZU', name: 'Amuzu FC' }
+        ]
+      );
+
+      expect(context.getActiveTeamDisqualifications_('season-1', 'girls')).toEqual([]);
+    });
+
+    test('active decisions are scoped to their exact category and season', () => {
+      const context = createAppsScriptContext([], [], [], [], [event()]);
+
+      expect(context.getActiveTeamDisqualifications_('season-1', 'girls'))
+        .toMatchObject([{ team_id: 'amibo', season_id: 'season-1', category: 'girls' }]);
+      expect(context.getActiveTeamDisqualifications_('season-1', 'junior_boys'))
+        .toEqual([]);
+      expect(context.getActiveTeamDisqualifications_('archived-season', 'girls'))
+        .toEqual([]);
+    });
+
+    test('excludes disqualified teams from qualification while preserving match history and opponents’ earned results', () => {
+      const disqualificationEvents = [
+        event(),
+        event({
+          event_id: 'event-2',
+          decision_id: 'decision-2',
+          team_id: 'amuzu',
+          decision_reference: 'Verdict 2',
+          timestamp: '2026-04-04T10:01:00.000Z'
+        })
+      ];
+      const {
+        context,
+        records,
+        groupResults,
+        target
+      } = createCategoryDisqualificationFixture(disqualificationEvents);
+      const originalGroupResults = JSON.parse(JSON.stringify(groupResults));
+
+      const conflicts = [];
+      context.recalculateGroupQualifications_(
+        'season-1',
+        { email: 'admin@example.com' },
+        conflicts
+      );
+
+      expect(conflicts).toEqual([]);
+      expect(target.home_team_id).toBe('a1');
+      expect(target.away_team_id).toBe('ezunerim');
+      expect(records.slice(0, groupResults.length)).toEqual(originalGroupResults);
+
+      const writesAfterFirstCalculation = context.updateRecordFieldsAndAudit_.mock.calls.length;
+      context.recalculateGroupQualifications_(
+        'season-1',
+        { email: 'admin@example.com' },
+        []
+      );
+      expect(context.updateRecordFieldsAndAudit_).toHaveBeenCalledTimes(
+        writesAfterFirstCalculation
+      );
+      expect(records.slice(0, groupResults.length)).toEqual(originalGroupResults);
+    });
+
+    test('amendment and reversal are appended as linked audited actions, not destructive edits', () => {
+      const context = createAppsScriptContext();
+      const first = event();
+      const amended = event({
+        event_id: 'event-2',
+        action: 'AMEND',
+        official_reason: 'Amended official reason',
+        decision_reference: 'Verdict 1-A',
+        supersedes_event_id: 'event-1',
+        timestamp: '2026-04-04T10:01:00.000Z'
+      });
+      const reversed = event({
+        event_id: 'event-3',
+        action: 'REVERSE',
+        official_reason: 'Reversal reason',
+        decision_reference: 'Verdict 1-R',
+        supersedes_event_id: 'event-2',
+        timestamp: '2026-04-04T10:02:00.000Z'
+      });
+
+      const activeHistory = context.getTeamDisqualificationDecisionStates_([
+        first,
+        amended
+      ]);
+      const reversedHistory = context.getTeamDisqualificationDecisionStates_([
+        first,
+        amended,
+        reversed
+      ]);
+
+      expect(activeHistory[0]).toMatchObject({
+        active: true,
+        current_event: { event_id: 'event-2', official_reason: 'Amended official reason' }
+      });
+      expect(reversedHistory[0]).toMatchObject({
+        active: false,
+        original_event: { event_id: 'event-1' },
+        current_event: { event_id: 'event-3', action: 'REVERSE' }
+      });
+    });
+
+    test('category-specific recalculation does not overwrite protected knockout participants', () => {
+      const { context, target } = createCategoryDisqualificationFixture([
+        event({
+          team_id: 'amibo',
+          event_id: 'event-1'
+        })
+      ]);
+      target.status = 'FINISHED';
+      target.home_team_id = 'protected-home';
+      target.away_team_id = 'protected-away';
+      target.home_score = 1;
+      target.away_score = 0;
+      const conflicts = [];
+
+      context.recalculateGroupQualifications_(
+        'season-1',
+        { email: 'admin@example.com' },
+        conflicts
+      );
+
+      expect(target.home_team_id).toBe('protected-home');
+      expect(target.away_team_id).toBe('protected-away');
+      expect(conflicts).toHaveLength(1);
+      expect(conflicts[0].target_match_id).toBe('quarterfinal');
+    });
+
+    test('unfinished fixtures involving a disqualified team do not block eligible group completion', () => {
+      const { context, records, target } = createCategoryDisqualificationFixture([
+        event({ event_id: 'event-1', team_id: 'amibo' }),
+        event({
+          event_id: 'event-2',
+          decision_id: 'decision-2',
+          team_id: 'amuzu',
+          decision_reference: 'Verdict 2'
+        })
+      ]);
+      records.forEach(match => {
+        if (
+          ['amibo', 'amuzu'].includes(match.home_team_id) ||
+          ['amibo', 'amuzu'].includes(match.away_team_id)
+        ) {
+          match.status = 'SCHEDULED';
+          match.home_score = '';
+          match.away_score = '';
+        }
+      });
+
+      const conflicts = [];
+      context.recalculateGroupQualifications_(
+        'season-1',
+        { email: 'admin@example.com' },
+        conflicts
+      );
+
+      expect(conflicts).toEqual([]);
+      expect(target.home_team_id).toBe('a1');
+      expect(target.away_team_id).toBe('ezunerim');
     });
   });
 

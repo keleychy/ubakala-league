@@ -18,6 +18,10 @@ let appsScriptApiInstance;
 
 function getAppsScriptApi() {
   if (!isAppsScriptReadApiEnabled()) return null;
+  return getAppsScriptReadApi();
+}
+
+function getAppsScriptReadApi() {
   if (!appsScriptApiInstance) {
     appsScriptApiInstance = createAppsScriptApi(
       APPS_SCRIPT_PROXY_URL
@@ -77,6 +81,8 @@ export const api = {
     }
     return fetchJSON(`/matches/${q}`);
   },
+  getActiveTeamDisqualifications: (params) =>
+    getAppsScriptReadApi().getActiveTeamDisqualifications(params),
   getSeasons: (category) => {
     const appsScriptApi = getAppsScriptApi();
     if (appsScriptApi) return appsScriptApi.getSeasons(category);

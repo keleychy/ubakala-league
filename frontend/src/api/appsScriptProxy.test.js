@@ -48,6 +48,24 @@ describe('Apps Script proxy Support click actions', () => {
     expect(forwardedUrl.searchParams.get('profile_schema')).toBe('1');
   });
 
+  test('allows scoped active-disqualification reads through the public read allowlist', async () => {
+    const response = createResponse();
+
+    await handler({
+      method: 'GET',
+      query: {
+        action: 'disqualifications.active',
+        season_id: 'season-girls',
+        category: 'girls'
+      }
+    }, response);
+
+    const forwardedUrl = new URL(global.fetch.mock.calls[0][0]);
+    expect(forwardedUrl.searchParams.get('action')).toBe('disqualifications.active');
+    expect(forwardedUrl.searchParams.get('season_id')).toBe('season-girls');
+    expect(forwardedUrl.searchParams.get('category')).toBe('girls');
+  });
+
   test('allows public homepage Support click recording without visitor data', async () => {
     const response = createResponse();
 
@@ -112,5 +130,42 @@ describe('Apps Script proxy Support click actions', () => {
       team_id: 'team-1',
       profile_description: 'Community club'
     });
+  });
+
+  test('allows disqualification mutations only through the authenticated admin action list', async () => {
+    const response = createResponse();
+
+    await handler({
+      method: 'POST',
+      body: {
+        action: 'admin.teamDisqualifications.create',
+        idToken: 'firebase-token',
+        team_id: 'team-one',
+        season_id: 'season-girls',
+        category: 'girls'
+      }
+    }, response);
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({
+      action: 'admin.teamDisqualifications.create',
+      idToken: 'firebase-token',
+      team_id: 'team-one',
+      season_id: 'season-girls',
+      category: 'girls'
+    });
+  });
+
+  test('rejects disqualification mutations without an authenticated ID token', async () => {
+    const response = createResponse();
+
+    await handler({
+      method: 'POST',
+      body: { action: 'admin.teamDisqualifications.reverse' }
+    }, response);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.payload.error).toBe('Firebase ID token is required');
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });

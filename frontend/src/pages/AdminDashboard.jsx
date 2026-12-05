@@ -189,6 +189,20 @@ export default function AdminDashboard() {
                 </div>
               </Link>
 
+              <Link to="/team-disqualifications" className="league-dashboard-link">
+                <div className="league-dashboard-card">
+                  <div>
+                    <div className="league-dashboard-card__title">Team Disqualifications</div>
+                    <div className="league-dashboard-card__description">
+                      Record and review audited category- and season-specific eligibility decisions.
+                    </div>
+                  </div>
+                  <div style={{ marginTop: 16, color: 'var(--league-blue)', fontSize: 12, fontWeight: 700 }}>
+                    Manage disqualification decisions <span aria-hidden="true">→</span>
+                  </div>
+                </div>
+              </Link>
+
               <Link to="/admin-predictions" className="league-dashboard-link">
                 <div className="league-dashboard-card">
                   <div>
