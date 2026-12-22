@@ -267,6 +267,27 @@ test('fixtures show only unplayed matches as an ungrouped list with full schedul
   expect(screen.getByRole('region', { name: 'Fixtures filters' })).toBeInTheDocument();
 });
 
+test('public Fixtures show persisted schedule details returned by the API', async () => {
+  api.getMatches.mockResolvedValue([{
+    id: 'updated-schedule',
+    status: 'SCHEDULED',
+    season: { id: 'senior-season', category: 'senior_boys' },
+    home_team: { name: 'Schedule Eagles' },
+    away_team: { name: 'Schedule Rangers' },
+    match_date: '2026-10-12',
+    kickoff_time: '18:30',
+    venue: 'New Ground'
+  }]);
+
+  render(<Fixtures />);
+  const homeTeam = await screen.findByText('Schedule Eagles', {
+    selector: '.results-team.home'
+  });
+  const fixtureCard = homeTeam.closest('.results-match-card');
+  expect(within(fixtureCard).getByText(/Oct 12, 2026.*6:30 PM/)).toBeInTheDocument();
+  expect(within(fixtureCard).getByText('New Ground')).toBeInTheDocument();
+});
+
 test('VOID and CANCELLED matches are excluded from fixtures', async () => {
   api.getMatches.mockResolvedValue([
     {
@@ -365,6 +386,106 @@ test('public knockout results show penalties and mark the penalty winner', async
   expect(within(matchCard).getAllByLabelText('Yellow card')).toHaveLength(2);
   expect(within(matchCard).getByText('Final', { selector: '.results-stage-badge' }))
     .toBeInTheDocument();
+});
+
+test.each([
+  {
+    name: 'one yellow card',
+    home_yellow_cards: 1,
+    away_yellow_cards: 0,
+    home_red_cards: 0,
+    away_red_cards: 0,
+    yellowCount: 2,
+    redCount: 0
+  },
+  {
+    name: 'one red card without a yellow card',
+    home_yellow_cards: 0,
+    away_yellow_cards: 0,
+    home_red_cards: 1,
+    away_red_cards: 0,
+    yellowCount: 0,
+    redCount: 2
+  },
+  {
+    name: 'both card types for both teams',
+    home_yellow_cards: 2,
+    away_yellow_cards: 1,
+    home_red_cards: 1,
+    away_red_cards: 2,
+    yellowCount: 2,
+    redCount: 2
+  },
+  {
+    name: 'multiple yellow and red card events',
+    home_yellow_cards: 4,
+    away_yellow_cards: 3,
+    home_red_cards: 2,
+    away_red_cards: 1,
+    yellowCount: 2,
+    redCount: 2
+  }
+])('displays separate team card counts for $name', async cardCounts => {
+  api.getMatches.mockResolvedValue([{
+    id: 'card-match',
+    season: { id: 'senior-season', category: 'senior_boys' },
+    stage: 'GROUP',
+    status: 'FINISHED',
+    home_team_id: 'team-home',
+    away_team_id: 'team-away',
+    home_team: { id: 'team-home', name: 'Senior Eagles' },
+    away_team: { id: 'team-away', name: 'Senior Rangers' },
+    home_score: 1,
+    away_score: 0,
+    ...cardCounts
+  }]);
+
+  render(<Results />);
+  const matchCard = (await screen.findByText('Senior Eagles', {
+    selector: '.results-team.home'
+  })).closest('.results-match-card');
+
+  expect(matchCard.querySelectorAll('.results-yellow-card-icon'))
+    .toHaveLength(cardCounts.yellowCount);
+  expect(matchCard.querySelectorAll('.results-red-card-icon'))
+    .toHaveLength(cardCounts.redCount);
+  if (cardCounts.yellowCount) {
+    expect(within(matchCard).getByLabelText(
+      `Yellow cards: Senior Eagles ${cardCounts.home_yellow_cards}, Senior Rangers ${cardCounts.away_yellow_cards}`
+    )).toBeInTheDocument();
+  }
+  if (cardCounts.redCount) {
+    expect(within(matchCard).getByLabelText(
+      `Red cards: Senior Eagles ${cardCounts.home_red_cards}, Senior Rangers ${cardCounts.away_red_cards}`
+    )).toBeInTheDocument();
+  }
+  expect(matchCard.textContent).not.toMatch(/player name/i);
+});
+
+test('does not render a card section or zero counts when no card events are recorded', async () => {
+  api.getMatches.mockResolvedValue([{
+    id: 'no-card-match',
+    season: { id: 'senior-season', category: 'senior_boys' },
+    stage: 'GROUP',
+    status: 'FINISHED',
+    home_team: { name: 'Senior Eagles' },
+    away_team: { name: 'Senior Rangers' },
+    home_score: 1,
+    away_score: 0,
+    home_yellow_cards: 0,
+    away_yellow_cards: 0,
+    home_red_cards: 0,
+    away_red_cards: 0
+  }]);
+
+  render(<Results />);
+  const homeTeam = await screen.findByText('Senior Eagles', {
+    selector: '.results-team.home'
+  });
+  const matchCard = homeTeam.closest('.results-match-card');
+  expect(matchCard.querySelector('.results-card-discipline')).not.toBeInTheDocument();
+  expect(matchCard.querySelector('.results-yellow-card-icon')).not.toBeInTheDocument();
+  expect(matchCard.querySelector('.results-red-card-icon')).not.toBeInTheDocument();
 });
 
 test('public results can be filtered by kickoff date without another API request', async () => {

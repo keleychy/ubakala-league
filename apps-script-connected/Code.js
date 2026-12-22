@@ -619,6 +619,10 @@ function handleAdminPost_(body, user) {
     requireAdminPermission_(user, 'matches');
     return setMatchResult_(body, user);
   }
+  if (action === 'admin.matches.updateSchedule') {
+    requireAdminPermission_(user, 'matches');
+    return updateMatchSchedule_(body, user);
+  }
   if (action === 'admin.matches.setPeriod') {
     requireAdminPermission_(user, 'matches');
     return setMatchPeriod_(body, user);
@@ -1032,6 +1036,39 @@ function setMatchResult_(body, user) {
   }
   return updateMatchFieldsAndRecalculateQualifications_(
     'Matches', id, updates, user, 'match.result.updated', body.reason
+  );
+}
+
+function updateMatchSchedule_(body, user) {
+  const id = requireRecordId_(body, 'match id');
+  const match = getSheetRecords('Matches')
+    .find(record => String(record.id) === String(id));
+  if (!match) throw apiError_('Match not found');
+
+  const updates = {
+    match_date: normalizeDate_(body.match_date),
+    kickoff_time: normalizeTime_(body.kickoff_time)
+  };
+  if (!updates.match_date) {
+    throw apiError_('match_date is required');
+  }
+  if (!updates.kickoff_time) {
+    throw apiError_('kickoff_time is required');
+  }
+  if (body.venue !== undefined) {
+    updates.venue = optionalText_(body.venue);
+    if (updates.venue && updates.venue.length > 200) {
+      throw apiError_('venue must be 200 characters or fewer');
+    }
+  }
+
+  return updateRecordFieldsAndAudit_(
+    'Matches',
+    id,
+    updates,
+    user,
+    'match.schedule.updated',
+    'Match date, kick-off time, or venue updated in the Admin Results Editor'
   );
 }
 

@@ -1844,6 +1844,52 @@
   text-transform: uppercase;
 }
 
+.results-schedule-editor {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e3e9f1;
+  border-radius: 8px;
+  background: #f8fafd;
+}
+
+.results-schedule-editor summary {
+  color: #173b70;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.results-schedule-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  align-items: end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.results-schedule-editor-fields label {
+  display: grid;
+  gap: 5px;
+  color: #59677c;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.results-schedule-editor-fields input {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 9px;
+  border: 1px solid #d8e0ea;
+  border-radius: 7px;
+  background: #fff;
+  color: #173b70;
+  font: inherit;
+}
+
+.results-schedule-editor-fields button {
+  justify-self: start;
+}
+
 .results-match-controls {
   align-content: center;
   gap: 10px;

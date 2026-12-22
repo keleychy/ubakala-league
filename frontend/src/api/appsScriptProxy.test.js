@@ -156,6 +156,30 @@ describe('Apps Script proxy Support click actions', () => {
     });
   });
 
+  test('allows schedule updates only through the authenticated Admin matches action', async () => {
+    const response = createResponse();
+
+    await handler({
+      method: 'POST',
+      body: {
+        action: 'admin.matches.updateSchedule',
+        idToken: 'firebase-token',
+        match_id: 'match-1',
+        match_date: '2026-10-12',
+        kickoff_time: '18:30'
+      }
+    }, response);
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({
+      action: 'admin.matches.updateSchedule',
+      idToken: 'firebase-token',
+      match_id: 'match-1',
+      match_date: '2026-10-12',
+      kickoff_time: '18:30'
+    });
+  });
+
   test('rejects disqualification mutations without an authenticated ID token', async () => {
     const response = createResponse();
 

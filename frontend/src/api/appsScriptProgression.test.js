@@ -1065,4 +1065,93 @@ describe('Apps Script knockout progression safety', () => {
     expect(context.recalculateGroupQualifications_).toHaveBeenCalledTimes(1);
     expect(context.recalculateKnockoutProgression_).toHaveBeenCalledTimes(1);
   });
+
+  test('schedule edits update only existing schedule fields and do not recalculate progression', () => {
+    const match = makeMatch({
+      id: 'existing-match',
+      status: 'FINISHED',
+      home_team_id: 'team-home',
+      away_team_id: 'team-away',
+      home_score: 2,
+      away_score: 1,
+      home_red_cards: 1,
+      away_yellow_cards: 2,
+      match_date: '2026-10-01',
+      kickoff_time: '10:00',
+      venue: 'Old Ground'
+    });
+    const context = createAppsScriptContext([match]);
+    context.recalculateGroupQualifications_ = jest.fn();
+    context.recalculateKnockoutProgression_ = jest.fn();
+
+    const result = context.handleAdminPost_(
+      {
+        action: 'admin.matches.updateSchedule',
+        match_id: match.id,
+        match_date: '2026-10-12',
+        kickoff_time: '8:30',
+        venue: 'New Ground'
+      },
+      { email: 'editor@example.com', role: 'ResultsEditor' }
+    );
+
+    expect(result).toMatchObject({
+      id: 'existing-match',
+      match_date: '2026-10-12',
+      kickoff_time: '08:30',
+      venue: 'New Ground'
+    });
+    expect(match).toMatchObject({
+      status: 'FINISHED',
+      home_team_id: 'team-home',
+      away_team_id: 'team-away',
+      home_score: 2,
+      away_score: 1,
+      home_red_cards: 1,
+      away_yellow_cards: 2
+    });
+    expect(context.updateRecordFieldsAndAudit_).toHaveBeenCalledWith(
+      'Matches',
+      'existing-match',
+      {
+        match_date: '2026-10-12',
+        kickoff_time: '08:30',
+        venue: 'New Ground'
+      },
+      { email: 'editor@example.com', role: 'ResultsEditor' },
+      'match.schedule.updated',
+      expect.any(String)
+    );
+    expect(context.recalculateGroupQualifications_).not.toHaveBeenCalled();
+    expect(context.recalculateKnockoutProgression_).not.toHaveBeenCalled();
+  });
+
+  test('schedule edits reject invalid dates, times, unknown matches, and unauthorized users', () => {
+    const match = makeMatch({ id: 'existing-match' });
+    const context = createAppsScriptContext([match]);
+    const user = { email: 'admin@example.com', role: 'admin' };
+    const basePayload = {
+      action: 'admin.matches.updateSchedule',
+      match_id: 'existing-match',
+      match_date: '2026-10-12',
+      kickoff_time: '18:30'
+    };
+
+    expect(() => context.updateMatchSchedule_(
+      { ...basePayload, match_date: '2026-02-31' },
+      user
+    )).toThrow(/valid date/i);
+    expect(() => context.updateMatchSchedule_(
+      { ...basePayload, kickoff_time: '25:30' },
+      user
+    )).toThrow(/24-hour HH:mm/i);
+    expect(() => context.updateMatchSchedule_(
+      { ...basePayload, match_id: 'missing-match' },
+      user
+    )).toThrow(/Match not found/i);
+    expect(() => context.handleAdminPost_(
+      basePayload,
+      { email: 'news@example.com', role: 'newsuser' }
+    )).toThrow(/do not have permission/i);
+  });
 });

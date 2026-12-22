@@ -151,6 +151,11 @@ function MatchRow({ match, onUpdated }) {
     const [status, setStatus] = useState(
         String(match.status || 'SCHEDULED').trim().toUpperCase()
     );
+    const [matchDate, setMatchDate] = useState(match.match_date || '');
+    const [kickoffTime, setKickoffTime] = useState(
+        String(match.kickoff_time || '').slice(0, 5)
+    );
+    const [venue, setVenue] = useState(match.venue || '');
     const [period, setPeriod] = useState(
         normalizePeriod(match.current_period || 'NOT_STARTED')
     );
@@ -164,6 +169,7 @@ function MatchRow({ match, onUpdated }) {
     });
 
     const [saving, setSaving] = useState(false);
+    const [savingSchedule, setSavingSchedule] = useState(false);
     const [savingPeriod, setSavingPeriod] = useState(false);
     const [savingStatus, setSavingStatus] = useState(false);
     const [savingFairPlay, setSavingFairPlay] = useState(false);
@@ -181,6 +187,9 @@ function MatchRow({ match, onUpdated }) {
         setAwayPenalties(match.away_penalties ?? '');
         setFairPlayCards(getFairPlayCardCounts(match));
         setStatus(String(match.status || 'SCHEDULED').trim().toUpperCase());
+        setMatchDate(match.match_date || '');
+        setKickoffTime(String(match.kickoff_time || '').slice(0, 5));
+        setVenue(match.venue || '');
         setPeriod(normalizePeriod(match.current_period || 'NOT_STARTED'));
         setAwardType(getAwardType(match));
         setAwardedWinnerId(match.awarded_winner_team_id ?? '');
@@ -339,6 +348,32 @@ function MatchRow({ match, onUpdated }) {
             setMessage(error?.message || 'Unable to update match period.');
         } finally {
             setSavingPeriod(false);
+        }
+    };
+
+    const handleSaveSchedule = async () => {
+        setMessage('');
+        if (!matchDate || !kickoffTime) {
+            setMessage('Select both a match date and kick-off time.');
+            return;
+        }
+
+        try {
+            setSavingSchedule(true);
+            await callAdminApi('admin.matches.updateSchedule', {
+                match_id: match.id,
+                match_date: matchDate,
+                kickoff_time: kickoffTime,
+                venue
+            });
+            setMessage('Match schedule updated.');
+            window.dispatchEvent(new CustomEvent('match-updated', {
+                detail: { match_id: match.id }
+            }));
+        } catch (error) {
+            setMessage(error?.message || 'Unable to update match schedule.');
+        } finally {
+            setSavingSchedule(false);
         }
     };
 
@@ -658,6 +693,49 @@ function MatchRow({ match, onUpdated }) {
                             </span>
                         )}
                     </div>
+                    <details className="results-schedule-editor">
+                        <summary>Edit date, kick-off time and venue</summary>
+                        <div className="results-schedule-editor-fields">
+                            <label>
+                                Match date
+                                <input
+                                    aria-label={`Match date for ${match.home_team_name || 'Home Team'} vs ${match.away_team_name || 'Away Team'}`}
+                                    type="date"
+                                    value={matchDate}
+                                    onChange={(event) => setMatchDate(event.target.value)}
+                                    required
+                                />
+                            </label>
+                            <label>
+                                Kick-off time
+                                <input
+                                    aria-label={`Kick-off time for ${match.home_team_name || 'Home Team'} vs ${match.away_team_name || 'Away Team'}`}
+                                    type="time"
+                                    value={kickoffTime}
+                                    onChange={(event) => setKickoffTime(event.target.value)}
+                                    required
+                                />
+                            </label>
+                            <label>
+                                Venue
+                                <input
+                                    aria-label={`Venue for ${match.home_team_name || 'Home Team'} vs ${match.away_team_name || 'Away Team'}`}
+                                    type="text"
+                                    maxLength={200}
+                                    value={venue}
+                                    onChange={(event) => setVenue(event.target.value)}
+                                />
+                            </label>
+                            <button
+                                type="button"
+                                className="results-small-button"
+                                onClick={handleSaveSchedule}
+                                disabled={savingSchedule || saving || savingStatus || finishing}
+                            >
+                                {savingSchedule ? 'Saving…' : 'Save schedule'}
+                            </button>
+                        </div>
+                    </details>
                 </div>
 
                 <div className="results-match-controls">

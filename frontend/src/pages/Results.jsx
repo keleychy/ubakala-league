@@ -494,6 +494,25 @@ const styles = `
     box-shadow: 0 1px 2px rgba(21, 37, 58, .2);
   }
 
+  .results-red-card-icon {
+    display: inline-block;
+    width: 10px;
+    height: 14px;
+    border: 1px solid #9f2424;
+    border-radius: 2px;
+    background: #d94343;
+    box-shadow: 0 1px 2px rgba(21, 37, 58, .2);
+  }
+
+  .results-discipline-kind {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: #f7f9fc;
+  }
+
   .results-match-footer {
     display: flex;
     align-items: center;
@@ -1226,6 +1245,30 @@ const Results = ({ mode = 'results' }) => {
 
     const flash = Boolean(flashMap[match.id]);
     const awardedName = getAwardedName(match);
+    const homeYellowCards = isValidScore(match?.home_yellow_cards)
+      ? Number(match.home_yellow_cards)
+      : null;
+    const awayYellowCards = isValidScore(match?.away_yellow_cards)
+      ? Number(match.away_yellow_cards)
+      : null;
+    const homeRedCards = isValidScore(match?.home_red_cards)
+      ? Number(match.home_red_cards)
+      : null;
+    const awayRedCards = isValidScore(match?.away_red_cards)
+      ? Number(match.away_red_cards)
+      : null;
+    const showYellowCards =
+      homeYellowCards !== null &&
+      awayYellowCards !== null &&
+      (homeYellowCards > 0 || awayYellowCards > 0);
+    const showRedCards =
+      homeRedCards !== null &&
+      awayRedCards !== null &&
+      (homeRedCards > 0 || awayRedCards > 0);
+    const showCardDiscipline =
+      !isMatchCancelled(match) &&
+      !isMatchVoid(match) &&
+      (showYellowCards || showRedCards);
 
     return (
       <article className="results-match-card" key={match.id}>
@@ -1274,28 +1317,48 @@ const Results = ({ mode = 'results' }) => {
           </div>
         </div>
 
-        {!isMatchCancelled(match) &&
-          !isMatchVoid(match) &&
-          isValidScore(match?.home_yellow_cards) &&
-          isValidScore(match?.away_yellow_cards) &&
-          (Number(match.home_yellow_cards) > 0 || Number(match.away_yellow_cards) > 0) && (
-            <div
-              className="results-card-discipline"
-              aria-label={`Yellow cards: ${homeName} ${match.home_yellow_cards}, ${awayName} ${match.away_yellow_cards}`}
-            >
-              <span className="results-discipline-label">Yellow cards</span>
-              <span className="results-discipline-team">
-                <span className="results-discipline-side">Home</span>
-                <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
-                {match.home_yellow_cards}
+        {showCardDiscipline && (
+          <div className="results-card-discipline">
+            {showYellowCards && (
+              <span
+                className="results-discipline-kind"
+                role="group"
+                aria-label={`Yellow cards: ${homeName} ${homeYellowCards}, ${awayName} ${awayYellowCards}`}
+              >
+                <span className="results-discipline-label">Yellow</span>
+                <span className="results-discipline-team">
+                  <span className="results-discipline-side">Home</span>
+                  <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
+                  {homeYellowCards}
+                </span>
+                <span className="results-discipline-team">
+                  <span className="results-discipline-side">Away</span>
+                  <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
+                  {awayYellowCards}
+                </span>
               </span>
-              <span className="results-discipline-team">
-                <span className="results-discipline-side">Away</span>
-                <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
-                {match.away_yellow_cards}
+            )}
+            {showRedCards && (
+              <span
+                className="results-discipline-kind"
+                role="group"
+                aria-label={`Red cards: ${homeName} ${homeRedCards}, ${awayName} ${awayRedCards}`}
+              >
+                <span className="results-discipline-label">Red</span>
+                <span className="results-discipline-team">
+                  <span className="results-discipline-side">Home</span>
+                  <span className="results-red-card-icon" role="img" aria-label="Red card" />
+                  {homeRedCards}
+                </span>
+                <span className="results-discipline-team">
+                  <span className="results-discipline-side">Away</span>
+                  <span className="results-red-card-icon" role="img" aria-label="Red card" />
+                  {awayRedCards}
+                </span>
               </span>
-            </div>
-          )}
+            )}
+          </div>
+        )}
 
         <div className="results-match-body">
           <div className={`results-team home ${winnerSide === 'home' ? 'winner' : ''}`} title={homeName}>

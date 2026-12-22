@@ -76,6 +76,71 @@ test('finished matches remain available with their category separate from stage'
   expect(screen.getByText('Eagle FC', { selector: '.results-team-name' })).toBeInTheDocument();
 });
 
+test('updates and reloads an existing match date, kick-off time, and venue only', async () => {
+  const persistedMatch = {
+    ...scheduledMatch,
+    venue: 'Old Ground',
+    home_yellow_cards: 1,
+    away_yellow_cards: 0,
+    home_red_cards: 0,
+    away_red_cards: 0
+  };
+  callAdminApi.mockImplementation(action => {
+    if (action === 'admin.matches.list') {
+      return Promise.resolve([{ ...persistedMatch }]);
+    }
+    if (action === 'admin.matches.updateSchedule') {
+      Object.assign(persistedMatch, {
+        match_date: '2026-10-12',
+        kickoff_time: '18:30',
+        venue: 'New Ground'
+      });
+      return Promise.resolve({ ...persistedMatch });
+    }
+    return Promise.resolve({});
+  });
+
+  render(<ResultsEditor />);
+  const matchTeam = await screen.findByText('Eagle FC', { selector: '.results-team-name' });
+  const matchCard = matchTeam.closest('.results-match-card');
+  fireEvent.click(within(matchCard).getByText('Edit date, kick-off time and venue'));
+  fireEvent.change(within(matchCard).getByLabelText('Match date for Eagle FC vs Rangers FC'), {
+    target: { value: '2026-10-12' }
+  });
+  fireEvent.change(within(matchCard).getByLabelText('Kick-off time for Eagle FC vs Rangers FC'), {
+    target: { value: '18:30' }
+  });
+  fireEvent.change(within(matchCard).getByLabelText('Venue for Eagle FC vs Rangers FC'), {
+    target: { value: 'New Ground' }
+  });
+  fireEvent.click(within(matchCard).getByRole('button', { name: 'Save schedule' }));
+
+  await waitFor(() => {
+    expect(callAdminApi).toHaveBeenCalledWith('admin.matches.updateSchedule', {
+      match_id: 'match-1',
+      match_date: '2026-10-12',
+      kickoff_time: '18:30',
+      venue: 'New Ground'
+    });
+  });
+  expect(await within(matchCard).findByText('2026-10-12')).toBeInTheDocument();
+  expect(await within(matchCard).findByText('18:30')).toBeInTheDocument();
+  expect(await within(matchCard).findByText('New Ground')).toBeInTheDocument();
+  expect(persistedMatch).toMatchObject({
+    id: 'match-1',
+    home_team_id: 'team-home',
+    away_team_id: 'team-away',
+    home_score: 1,
+    away_score: 2,
+    status: 'SCHEDULED',
+    home_yellow_cards: 1,
+    away_yellow_cards: 0,
+    home_red_cards: 0,
+    away_red_cards: 0
+  });
+  expect(callAdminApi).toHaveBeenCalledTimes(3);
+});
+
 test('score corrections on finished matches require a reason and preserve finished status', async () => {
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
   render(<ResultsEditor />);
