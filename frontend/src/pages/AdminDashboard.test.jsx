@@ -35,6 +35,20 @@ test('loads the support click count for the admin role', async () => {
   expect(callAdminApi).toHaveBeenCalledWith('admin.support.clickCount');
 });
 
+test('shows a dashboard skeleton until the administrator profile has loaded', async () => {
+  let resolveProfile;
+  callAdminApi.mockImplementation(action => action === 'admin.me'
+    ? new Promise(resolve => { resolveProfile = resolve; })
+    : Promise.resolve({ click_count: 0 }));
+
+  renderDashboard();
+
+  expect(screen.getByRole('status', { name: 'Loading administrator dashboard' })).toBeInTheDocument();
+  resolveProfile({ email: 'admin@example.com', role: 'admin' });
+  expect(await screen.findByText('Homepage Support clicks')).toBeInTheDocument();
+  expect(screen.queryByRole('status', { name: 'Loading administrator dashboard' })).not.toBeInTheDocument();
+});
+
 test('does not request or display the support click count for a results editor', async () => {
   callAdminApi.mockResolvedValue({ email: 'editor@example.com', role: 'ResultsEditor' });
 

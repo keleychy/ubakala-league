@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { api, isAppsScriptReadApiEnabled } from '../api/api';
+import ContentSkeleton from '../components/ContentSkeleton';
 import { isGroupStageMatch, PUBLIC_CATEGORIES } from '../utils/competition';
 import {
   getFairPlayPoints,
@@ -1170,15 +1171,7 @@ const Standings = () => {
         )}
 
         {loading && (
-          <div className="ui-skeleton-grid" role="status" aria-label="Loading standings">
-            {[0, 1, 2].map((item) => (
-              <div className="ui-skeleton-card" key={item} aria-hidden="true">
-                <div className="ui-skeleton" />
-                <div className="ui-skeleton" />
-                <div className="ui-skeleton" />
-              </div>
-            ))}
-          </div>
+          <ContentSkeleton variant="table" count={5} label="Loading group standings" />
         )}
 
         {!loading && standings.length > 0 && (

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/api';
 import { callAdminApi } from '../api/adminApi';
+import ContentSkeleton from '../components/ContentSkeleton';
 import './LeaguePolish.css';
 
 function getCompetitionDate() {
@@ -33,6 +34,7 @@ export default function TeamDisqualificationsAdmin() {
   const [seasons, setSeasons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [teams, setTeams] = useState([]);
+  const [loadingTeams, setLoadingTeams] = useState(false);
   const [allTeams, setAllTeams] = useState([]);
   const [events, setEvents] = useState([]);
   const [category, setCategory] = useState('');
@@ -109,7 +111,11 @@ export default function TeamDisqualificationsAdmin() {
     let active = true;
     setTeams([]);
     setTeamId('');
-    if (!selectedSeasonId) return undefined;
+    if (!selectedSeasonId) {
+      setLoadingTeams(false);
+      return undefined;
+    }
+    setLoadingTeams(true);
     api.getGroupsWithTeams(selectedSeasonId)
       .then(groups => {
         if (!active) return;
@@ -133,6 +139,9 @@ export default function TeamDisqualificationsAdmin() {
       })
       .catch(loadError => {
         if (active) setError(loadError.message || 'Unable to load teams for this season.');
+      })
+      .finally(() => {
+        if (active) setLoadingTeams(false);
       });
     return () => {
       active = false;
@@ -283,7 +292,10 @@ export default function TeamDisqualificationsAdmin() {
         )}
 
         {loading ? (
-          <div className="league-page-empty" role="status">Loading disqualification records…</div>
+          <div className="team-disqualification-loading">
+            <ContentSkeleton variant="form" label="Loading disqualification form" />
+            <ContentSkeleton variant="table" count={4} label="Loading disqualification records" />
+          </div>
         ) : (
           <>
             <form className="league-page-panel league-page-form" onSubmit={handleSubmit}>
@@ -328,12 +340,13 @@ export default function TeamDisqualificationsAdmin() {
                 <select
                   required
                   value={teamId}
-                  disabled={mode !== 'create'}
+                  disabled={mode !== 'create' || loadingTeams}
                   onChange={event => setTeamId(event.target.value)}
                 >
                   {teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
                 </select>
               </label>
+              {loadingTeams && <ContentSkeleton variant="inline" label="Loading teams for selected season" />}
               <label className="league-page-field">
                 Official reason
                 <textarea

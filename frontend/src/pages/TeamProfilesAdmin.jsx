@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ContentSkeleton from '../components/ContentSkeleton';
 import { api } from '../api/api';
 import { callAdminApi } from '../api/adminApi';
 import './LeaguePolish.css';
@@ -155,7 +156,7 @@ export default function TeamProfilesAdmin() {
         )}
 
         {loading ? (
-          <div className="league-page-empty" role="status">Loading teams…</div>
+          <ContentSkeleton variant="form" label="Loading team profiles" />
         ) : teams.length === 0 && !error ? (
           <div className="league-page-empty">No teams are available to edit.</div>
         ) : error && teams.length === 0 ? (

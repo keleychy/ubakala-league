@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { callAdminApi } from '../api/adminApi';
 import { signOutAdmin } from '../api/firebaseAuth';
+import ContentSkeleton from '../components/ContentSkeleton';
 import './LeaguePolish.css';
 
 export default function AdminDashboard() {
@@ -94,6 +95,15 @@ export default function AdminDashboard() {
         )}
 
         <div className="league-dashboard-grid">
+          {!profile ? (
+            <ContentSkeleton
+              variant="dashboard"
+              count={6}
+              label="Loading administrator dashboard"
+              className="league-dashboard-loading"
+            />
+          ) : (
+            <>
           {isAdmin && (
             <article className="league-dashboard-card" aria-labelledby="support-click-count-title">
               <div>
@@ -102,7 +112,7 @@ export default function AdminDashboard() {
                 </div>
                 <div className="league-dashboard-card__description">
                   {supportClickCount === null && !supportClickError
-                    ? 'Loading count...'
+                    ? <ContentSkeleton variant="inline" label="Loading support click count" />
                     : supportClickError
                       ? supportClickError
                       : `${supportClickCount} total button clicks`}
@@ -211,6 +221,8 @@ export default function AdminDashboard() {
                   </div>
                 </div>
               </Link>
+            </>
+          )}
             </>
           )}
         </div>

@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/api';
+import ContentSkeleton from '../components/ContentSkeleton';
 import {
   formatMatchSchedule,
   getMatchPeriodLabel,
@@ -1605,15 +1606,11 @@ const Results = ({ mode = 'results' }) => {
         )}
 
         {loading && (
-          <div className="ui-skeleton-grid" role="status" aria-label={`Loading ${pageName.toLowerCase()}`}>
-            {[0, 1, 2].map((item) => (
-              <div className="ui-skeleton-card" key={item} aria-hidden="true">
-                <div className="ui-skeleton" />
-                <div className="ui-skeleton" />
-                <div className="ui-skeleton" />
-              </div>
-            ))}
-          </div>
+          <ContentSkeleton
+            variant="matches"
+            className="ui-skeleton-matches-layout"
+            label={`Loading ${pageName.toLowerCase()}`}
+          />
         )}
 
         {!loading && (

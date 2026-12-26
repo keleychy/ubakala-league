@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { callAdminApi } from '../api/adminApi';
+import ContentSkeleton from '../components/ContentSkeleton';
 import './LeaguePolish.css';
 
 const ManualTeamForm = () => {
@@ -14,7 +15,9 @@ const ManualTeamForm = () => {
     { label: 'Intermediate', value: 'intermediate' },
   ];
   const [seasons, setSeasons] = useState([]);
+  const [seasonsLoading, setSeasonsLoading] = useState(false);
   const [groups, setGroups] = useState([]);
+  const [groupsLoading, setGroupsLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
@@ -23,8 +26,11 @@ const ManualTeamForm = () => {
     let active = true;
     if (!category) {
       setSeasons([]);
+      setSeasonsLoading(false);
       return () => { active = false; };
     }
+    setSeasons([]);
+    setSeasonsLoading(true);
     callAdminApi('admin.seasons.list')
       .then(items => {
         if (active) {
@@ -36,6 +42,9 @@ const ManualTeamForm = () => {
           setSeasons([]);
           setError(error.message || 'Failed to load seasons');
         }
+      })
+      .finally(() => {
+        if (active) setSeasonsLoading(false);
       });
     return () => { active = false; };
   }, [category]);
@@ -45,8 +54,11 @@ const ManualTeamForm = () => {
     let active = true;
     if (!season) {
       setGroups([]);
+      setGroupsLoading(false);
       return () => { active = false; };
     }
+    setGroups([]);
+    setGroupsLoading(true);
     callAdminApi('admin.groups.list', { season_id: season })
       .then(items => {
         if (active) setGroups((items || []).map(item => ({ id: item.id, name: item.name })));
@@ -56,6 +68,9 @@ const ManualTeamForm = () => {
           setGroups([]);
           setError(error.message || 'Failed to load groups');
         }
+      })
+      .finally(() => {
+        if (active) setGroupsLoading(false);
       });
     return () => { active = false; };
   }, [season]);
@@ -104,21 +119,23 @@ const ManualTeamForm = () => {
 
         <label className="league-page-field">
           Season
-          <select value={season} onChange={e => setSeason(e.target.value)} required>
+          <select value={season} onChange={e => setSeason(e.target.value)} required disabled={seasonsLoading}>
             <option value="">Select Season</option>
             {seasons.length === 0 && <option value="">-- No seasons found --</option>}
             {seasons.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
+        {seasonsLoading && <ContentSkeleton variant="inline" label="Loading seasons" />}
 
         <label className="league-page-field">
           Group
-          <select value={group} onChange={e => setGroup(e.target.value)} required>
+          <select value={group} onChange={e => setGroup(e.target.value)} required disabled={groupsLoading}>
             <option value="">Select Group</option>
             {groups.length === 0 && <option value="">-- No groups found --</option>}
             {groups.map(g => <option key={g.id} value={g.name}>{g.name}</option>)}
           </select>
         </label>
+        {groupsLoading && <ContentSkeleton variant="inline" label="Loading groups" />}
 
         <button type="submit">Add team to group</button>
       </form>

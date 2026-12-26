@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { callAdminApi } from '../api/adminApi';
+import ContentSkeleton from '../components/ContentSkeleton';
 import {
     getCompetitionCategoryLabel,
     getMatchCategory,
@@ -1271,10 +1272,14 @@ export default function ResultsEditor() {
     if (loading) {
         return (
             <div className="results-editor-page">
-                <div className="results-editor-loading">
-                    <span className="results-loading-spinner" aria-hidden="true" />
-                    <span>Loading your matches...</span>
+                <div className="results-editor-header">
+                    <div className="results-editor-heading">
+                        <span className="results-editor-eyebrow">Matchday operations</span>
+                        <h1>Results Editor</h1>
+                        <p>Update scores, match status and playing period from one place.</p>
+                    </div>
                 </div>
+                <ContentSkeleton variant="matches" count={4} label="Loading matches" />
             </div>
         );
     }

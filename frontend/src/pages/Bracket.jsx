@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { api } from '../api/api';
+import ContentSkeleton from '../components/ContentSkeleton';
 import './Bracket.css';
 import './Results.css';
 import {
@@ -477,14 +478,7 @@ export default function Bracket() {
                         </label>
 
                         {seasonsLoading ? (
-                            <div className="bracket-select-loading">
-                                Loading seasons
-                                <span className="loading-dots">
-                                    <span></span>
-                                    <span></span>
-                                    <span></span>
-                                </span>
-                            </div>
+                            <ContentSkeleton variant="inline" label="Loading seasons" />
                         ) : (
                             <select
                                 id="bracket-season"
@@ -512,7 +506,9 @@ export default function Bracket() {
                 </div>
             </div>
 
-            {(!seasons || seasons.length === 0) ? (
+            {seasonsLoading ? (
+                <ContentSkeleton variant="bracket" label="Loading tournament seasons" />
+            ) : (!seasons || seasons.length === 0) ? (
                 <div className="bracket-empty">
                     <div className="bracket-empty-icon">—</div>
                     <h3>No season available</h3>
@@ -522,11 +518,7 @@ export default function Bracket() {
                     </p>
                 </div>
             ) : matchesLoading ? (
-                <div className="bracket-loading">
-                    <div className="bracket-loader"></div>
-                    <h3>Loading tournament bracket</h3>
-                    <p>Please wait while the match information is retrieved.</p>
-                </div>
+                <ContentSkeleton variant="bracket" label="Loading tournament bracket" />
             ) : (
                 <div className="bracket-canvas" ref={containerRef}>
                     <div className="bracket-column col-qf">

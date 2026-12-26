@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import ContentSkeleton from '../components/ContentSkeleton';
 import './LeaguePolish.css';
 
 const historicalData = [
@@ -245,7 +246,7 @@ const History = () => {
               </button>
             </header>
 
-            {isLoadingArchive && <p className="league-page-empty" role="status">Loading 2025 archive…</p>}
+            {isLoadingArchive && <ContentSkeleton variant="table" count={5} label="Loading season archive" />}
             {archiveError && (
               <div className="history-archive-error" role="alert">
                 <p>{archiveError}</p>

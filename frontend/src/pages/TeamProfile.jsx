@@ -10,6 +10,7 @@ import {
   isFinalMatch
 } from '../utils/competition';
 import { normalizeTeamProfileArchive } from '../utils/teamProfileArchive';
+import ContentSkeleton from '../components/ContentSkeleton';
 import './LeaguePolish.css';
 import './TeamProfile.css';
 
@@ -359,7 +360,13 @@ export default function TeamProfile() {
   }, [data, seasonsById, team]);
 
   if (loading) {
-    return <div className="league-page-empty" role="status">Loading team profile…</div>;
+    return (
+      <div className="league-polish-page">
+        <main className="league-polish-content">
+          <ContentSkeleton variant="article" label="Loading team profile" />
+        </main>
+      </div>
+    );
   }
 
   if (error) {

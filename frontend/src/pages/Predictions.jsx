@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './Predictions.css';
 import { predictionsApi } from '../api/predictionsApi';
 import Pagination from '../components/Pagination';
+import ContentSkeleton from '../components/ContentSkeleton';
 import {
   createPredictorPasswordSalt,
   derivePredictorPasswordVerifier
@@ -476,7 +477,17 @@ export default function Predictions() {
   };
 
   if (loading && !configuration) {
-    return <main className="predictions-page"><div className="predictions-content"><p role="status">Loading Predictions Centre...</p></div></main>;
+    return (
+      <main className="predictions-page">
+        <div className="predictions-content">
+          <header className="predictions-hero">
+            <div className="predictions-eyebrow">Community football predictions</div>
+            <h1>Ubakala Unity Cup Predictions Centre</h1>
+          </header>
+          <ContentSkeleton variant="cards" label="Loading Predictions Centre" />
+        </div>
+      </main>
+    );
   }
 
   return (

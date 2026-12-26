@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import './Predictions.css';
 import { predictionsAdminApi } from '../api/predictionsApi';
 import Pagination from '../components/Pagination';
+import ContentSkeleton from '../components/ContentSkeleton';
 
 const SETTING_TITLES = {
   feature_enabled: 'Enable Predictions Centre',
@@ -23,6 +24,7 @@ const ADMIN_TABS = [
 
 export default function AdminPredictions() {
   const [summary, setSummary] = useState(null);
+  const [loadingSummary, setLoadingSummary] = useState(true);
   const [overview, setOverview] = useState(null);
   const [auditHistory, setAuditHistory] = useState([]);
   const [recoveryRequests, setRecoveryRequests] = useState([]);
@@ -56,6 +58,7 @@ export default function AdminPredictions() {
   const visibleAudit = auditHistory.slice((auditPage - 1) * 10, auditPage * 10);
 
   const loadSummary = useCallback(async () => {
+    setLoadingSummary(true);
     setError('');
     try {
       const [result, overviewResult, auditResult, recoveryResult] = await Promise.all([
@@ -78,6 +81,8 @@ export default function AdminPredictions() {
       setSummary(null);
       setInitRequired(/not initialized|sheet/i.test(loadError.message || ''));
       setError(loadError.message || 'Could not load Predictions Centre administration.');
+    } finally {
+      setLoadingSummary(false);
     }
   }, []);
 
@@ -118,6 +123,7 @@ export default function AdminPredictions() {
 
   const handlePredictorHistory = async predictor => {
     setLoadingHistory(true);
+    setPredictorHistory(null);
     setError('');
     try {
       setPredictorHistory(
@@ -248,6 +254,10 @@ export default function AdminPredictions() {
               {initializing ? 'Preparing...' : 'Initialize / validate prediction tabs'}
             </button>
           </section>
+        )}
+
+        {!summary && loadingSummary && (
+          <ContentSkeleton variant="dashboard" label="Loading Predictions Centre administration" />
         )}
 
         {summary && (
@@ -420,6 +430,7 @@ export default function AdminPredictions() {
                 </div>
               )}
               {searchDone && !predictors.length && <div className="predictions-empty">No predictor records matched that search.</div>}
+              {searching && !predictors.length && <ContentSkeleton variant="table" count={3} label="Searching predictors" />}
               {!!predictors.length && (
                 <div className="predictions-table-wrap">
                   <table className="predictions-table">
@@ -463,6 +474,7 @@ export default function AdminPredictions() {
                       <Pagination page={predictorHistoryPage} pageSize={10} total={predictorHistory.predictions.length} onPageChange={setPredictorHistoryPage} label="Predictor prediction history" />
                     </div>
                   )}
+                  {loadingHistory && <ContentSkeleton variant="table" count={4} label="Loading predictor history" />}
                 </div>
               )}
             </section>}

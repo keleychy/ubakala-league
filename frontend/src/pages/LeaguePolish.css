@@ -779,6 +779,10 @@
   gap: 16px;
 }
 
+.league-dashboard-grid > .league-dashboard-loading {
+  grid-column: 1 / -1;
+}
+
 .league-dashboard-link {
   color: inherit;
   text-decoration: none;

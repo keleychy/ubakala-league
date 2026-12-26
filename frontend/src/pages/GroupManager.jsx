@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { callAdminApi } from '../api/adminApi';
+import ContentSkeleton from '../components/ContentSkeleton';
 import './LeaguePolish.css';
 
 export default function GroupManager() {
@@ -8,13 +9,14 @@ export default function GroupManager() {
   const [groups, setGroups] = useState([]);
   const [selectedTeam, setSelectedTeam] = useState(null);
   const [targetGroup, setTargetGroup] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [dragOverGroup, setDragOverGroup] = useState(null);
 
   const fetchGroups = useCallback(async () => {
     if (!seasonId) {
       setGroups([]);
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -161,7 +163,7 @@ export default function GroupManager() {
         </div>
 
       {message && <div className={`league-page-status${message.includes('Failed') || message.includes('Select') ? ' league-page-status--error' : ''}`}>{message}</div>}
-      {loading && groups.length === 0 && <div className="league-page-empty">Loading groups…</div>}
+      {loading && groups.length === 0 && <ContentSkeleton variant="cards" label="Loading groups" />}
       {!loading && groups.length === 0 && <div className="league-page-empty">No groups found for this season.</div>}
 
       <div className="league-manager-groups">

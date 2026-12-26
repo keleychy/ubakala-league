@@ -4,6 +4,7 @@ import { api, isAppsScriptReadApiEnabled } from '../api/api';
 import { Link, useNavigate } from 'react-router-dom';
 import './Results.css';
 import './Home.css';
+import ContentSkeleton from '../components/ContentSkeleton';
 import usePolling from '../utils/usePolling';
 import {
   usePredictionsAnnouncement,
@@ -407,15 +408,7 @@ export default function Home() {
           </div>
 
           {matchesLoading ? (
-            <div className="ui-skeleton-grid home-loading-skeleton" role="status" aria-label="Loading matches">
-              {[0, 1, 2].map((item) => (
-                <div className="ui-skeleton-card" key={item} aria-hidden="true">
-                  <div className="ui-skeleton" />
-                  <div className="ui-skeleton" />
-                  <div className="ui-skeleton" />
-                </div>
-              ))}
-            </div>
+            <ContentSkeleton variant="matches" className="ui-skeleton-matches-layout" label="Loading homepage matches" />
           ) : matches.length > 0 ? (
             <div className="home-match-grid">
               {matches.map((match, matchIndex) => {
@@ -636,15 +629,7 @@ export default function Home() {
           </div>
 
           {teamsLoading ? (
-            <div className="ui-skeleton-grid home-loading-skeleton" role="status" aria-label="Loading teams">
-              {[0, 1, 2].map((item) => (
-                <div className="ui-skeleton-card" key={item} aria-hidden="true">
-                  <div className="ui-skeleton" />
-                  <div className="ui-skeleton" />
-                  <div className="ui-skeleton" />
-                </div>
-              ))}
-            </div>
+            <ContentSkeleton variant="cards" label="Loading participating teams" />
           ) : teams.length > 0 ? (
             <div className="home-teams-grid">
               {teams.map((t, teamIndex) => (

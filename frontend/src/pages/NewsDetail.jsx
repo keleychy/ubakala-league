@@ -4,6 +4,7 @@ import ShareBar from '../components/ShareBar';
 import { renderArticleParagraph } from '../components/FormattedArticle';
 import { api } from '../api/api';
 import { getNewsViewerId } from '../utils/newsViewer';
+import ContentSkeleton from '../components/ContentSkeleton';
 import './LeaguePolish.css';
 
 function NewsImage({ src, alt, caption, className }) {
@@ -68,7 +69,7 @@ export default function NewsDetail() {
         return (
             <div className="league-polish-page">
                 <main className="league-polish-content news-detail-page">
-                    <div className="league-page-empty" role="status">Loading article…</div>
+                    <ContentSkeleton variant="article" label="Loading news article" />
                 </main>
             </div>
         );

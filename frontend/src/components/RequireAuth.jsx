@@ -6,6 +6,7 @@ import { getFirebaseAuth } from '../api/firebaseClient';
 import { signOutAdmin } from '../api/firebaseAuth';
 import { getAdminErrorMessage } from '../utils/adminErrorMessages';
 import AdminSessionTimeout from './AdminSessionTimeout';
+import ContentSkeleton from './ContentSkeleton';
 
 function normalizeRole(role) {
   return String(role || '').toLowerCase().replace(/[\s_-]+/g, '');
@@ -86,7 +87,13 @@ export default function RequireAuth({ children, allowedRoles = [] }) {
   }, [allowedRoles]);
 
   if (state.status === 'loading') {
-    return <div className="league-page-empty">Checking administrator access...</div>;
+    return (
+      <div className="league-polish-page">
+        <main className="league-polish-content">
+          <ContentSkeleton variant="dashboard" count={3} label="Checking administrator access" />
+        </main>
+      </div>
+    );
   }
   if (state.status === 'unauthenticated') {
     return <Navigate to="/admin" replace />;

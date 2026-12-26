@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { callAdminApi } from '../api/adminApi';
 import { signOutAdmin } from '../api/firebaseAuth';
 import FormattedArticle from '../components/FormattedArticle';
+import ContentSkeleton from '../components/ContentSkeleton';
 import './LeaguePolish.css';
 
 function formatDate(value) {
@@ -554,7 +555,7 @@ export default function NewsUploader() {
                     </div>
 
                     {loadingPosts ? (
-                        <div className="news-uploader-empty" role="status">Loading your articles…</div>
+                        <ContentSkeleton variant="cards" count={3} label="Loading published articles" />
                     ) : newsList.length === 0 ? (
                         <div className="news-uploader-empty">
                             <h3>No articles published yet</h3>

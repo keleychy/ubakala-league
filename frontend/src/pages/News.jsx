@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/api';
+import ContentSkeleton from '../components/ContentSkeleton';
 import './LeaguePolish.css';
 
 const NEWS_PER_PAGE = 9;
@@ -81,15 +82,7 @@ const News = () => {
         </header>
 
         {loading && (
-          <div className="ui-skeleton-grid" role="status" aria-label="Loading news">
-            {[0, 1, 2].map((item) => (
-              <div className="ui-skeleton-card" key={item} aria-hidden="true">
-                <div className="ui-skeleton" />
-                <div className="ui-skeleton" />
-                <div className="ui-skeleton" />
-              </div>
-            ))}
-          </div>
+          <ContentSkeleton variant="cards" count={6} label="Loading news articles" />
         )}
         {error && (
           <div className="league-page-status league-page-status--error" role="alert">

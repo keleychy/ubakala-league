@@ -41,6 +41,30 @@ test('news cards show views and paginate nine stories at a time', async () => {
   expect(screen.queryByRole('link', { name: 'Read Story 1' })).not.toBeInTheDocument();
 });
 
+test('news skeleton is visible while loading and replaced after the request succeeds', async () => {
+  let resolveNews;
+  api.getNews.mockReturnValue(new Promise(resolve => {
+    resolveNews = resolve;
+  }));
+
+  render(
+    <MemoryRouter>
+      <News />
+    </MemoryRouter>
+  );
+
+  expect(screen.getByRole('status', { name: 'Loading news articles' })).toBeInTheDocument();
+
+  resolveNews([{
+    id: 'loaded-story',
+    title: 'Loaded story',
+    content: 'The article is ready.'
+  }]);
+
+  expect(await screen.findByRole('link', { name: 'Read Loaded story' })).toBeInTheDocument();
+  expect(screen.queryByRole('status', { name: 'Loading news articles' })).not.toBeInTheDocument();
+});
+
 test('news cards show the most recently published story first', async () => {
   api.getNews.mockResolvedValue([
     {
