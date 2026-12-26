@@ -354,6 +354,19 @@
 
 .site-header .nav-mobile.open {
   display: flex;
+  transform-origin: top right;
+  animation: mobile-nav-enter 190ms cubic-bezier(.2, .75, .25, 1) both;
+}
+
+@keyframes mobile-nav-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .site-header .mobile-nav-heading {

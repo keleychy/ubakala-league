@@ -1170,9 +1170,14 @@ const Standings = () => {
         )}
 
         {loading && (
-          <div className="standings-loading" role="status">
-            <span className="standings-spinner" />
-            <span>Loading standings...</span>
+          <div className="ui-skeleton-grid" role="status" aria-label="Loading standings">
+            {[0, 1, 2].map((item) => (
+              <div className="ui-skeleton-card" key={item} aria-hidden="true">
+                <div className="ui-skeleton" />
+                <div className="ui-skeleton" />
+                <div className="ui-skeleton" />
+              </div>
+            ))}
           </div>
         )}
 
@@ -1225,7 +1230,7 @@ const Standings = () => {
 
                 return (
                   <section
-                    className="standings-card"
+                    className="standings-card ui-card-reveal"
                     key={group.id}
                     aria-label={`Group ${group.name} standings`}
                   >

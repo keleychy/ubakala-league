@@ -81,7 +81,15 @@ const News = () => {
         </header>
 
         {loading && (
-          <div className="league-page-empty" role="status">Loading news…</div>
+          <div className="ui-skeleton-grid" role="status" aria-label="Loading news">
+            {[0, 1, 2].map((item) => (
+              <div className="ui-skeleton-card" key={item} aria-hidden="true">
+                <div className="ui-skeleton" />
+                <div className="ui-skeleton" />
+                <div className="ui-skeleton" />
+              </div>
+            ))}
+          </div>
         )}
         {error && (
           <div className="league-page-status league-page-status--error" role="alert">
@@ -95,13 +103,14 @@ const News = () => {
         {!loading && !error && newsItems.length > 0 && (
           <>
             <div className="news-card-grid">
-            {visibleNews.map((item) => {
+            {visibleNews.map((item, itemIndex) => {
               const date = formatDate(item.published_at || item.created_at);
               return (
                 <Link
                   key={item.id}
                   to={`/news/${item.id}`}
-                  className="league-page-card league-news-card news-story-card"
+                  className="league-page-card league-news-card news-story-card ui-card-reveal"
+                  style={{ '--ui-reveal-delay': `${Math.min(itemIndex, 8) * 45}ms` }}
                   aria-label={`Read ${item.title || 'news article'}`}
                 >
                   {item.image_url && (

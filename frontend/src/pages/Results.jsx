@@ -1277,7 +1277,11 @@ const Results = ({ mode = 'results' }) => {
       (showYellowCards || showRedCards);
 
     return (
-      <article className="results-match-card" key={match.id}>
+      <article
+        className="results-match-card ui-card-reveal"
+        key={match.id}
+        style={{ '--ui-reveal-delay': '0ms' }}
+      >
         <div className="results-match-meta">
           <div className="results-match-meta-left">
             <span className="results-category-badge">
@@ -1601,9 +1605,14 @@ const Results = ({ mode = 'results' }) => {
         )}
 
         {loading && (
-          <div className="results-loading" role="status">
-            <span className="results-spinner" />
-            <span>Loading {pageName.toLowerCase()}...</span>
+          <div className="ui-skeleton-grid" role="status" aria-label={`Loading ${pageName.toLowerCase()}`}>
+            {[0, 1, 2].map((item) => (
+              <div className="ui-skeleton-card" key={item} aria-hidden="true">
+                <div className="ui-skeleton" />
+                <div className="ui-skeleton" />
+                <div className="ui-skeleton" />
+              </div>
+            ))}
           </div>
         )}
 

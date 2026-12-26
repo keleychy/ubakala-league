@@ -42,6 +42,15 @@ import ReactGA from 'react-ga4';
 
 const GA_MEASUREMENT_ID = 'G-7BQMQZEQHM';
 
+function PageTransition({ children }) {
+  const location = useLocation();
+  return (
+    <div className="app-page-transition" key={location.pathname}>
+      {children}
+    </div>
+  );
+}
+
 function AnalyticsTracker() {
   const location = useLocation();
   const { consent } = useAnalyticsConsent();
@@ -103,7 +112,8 @@ export default function App() {
               flex: 1,
               padding: '0'
             }}>
-              <Routes>
+              <PageTransition>
+                <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/results" element={<Results />} />
                 <Route path="/fixtures" element={<Fixtures />} />
@@ -165,7 +175,8 @@ export default function App() {
                   </RequireAuth>
                 } />
                 <Route path="*" element={<NotFound />} />
-              </Routes>
+                </Routes>
+              </PageTransition>
             </main>
             <Footer />
           </div>

@@ -407,17 +407,18 @@ export default function Home() {
           </div>
 
           {matchesLoading ? (
-            <div className="loading">
-              Loading matches
-              <span className="loading-dots">
-                <span />
-                <span />
-                <span />
-              </span>
+            <div className="ui-skeleton-grid home-loading-skeleton" role="status" aria-label="Loading matches">
+              {[0, 1, 2].map((item) => (
+                <div className="ui-skeleton-card" key={item} aria-hidden="true">
+                  <div className="ui-skeleton" />
+                  <div className="ui-skeleton" />
+                  <div className="ui-skeleton" />
+                </div>
+              ))}
             </div>
           ) : matches.length > 0 ? (
             <div className="home-match-grid">
-              {matches.map((match) => {
+              {matches.map((match, matchIndex) => {
                 const homeTeam =
                   typeof match.home_team === 'object'
                     ? match.home_team.name
@@ -473,7 +474,8 @@ export default function Home() {
                 return (
                   <article
                     key={match.id}
-                    className="home-match-card"
+                    className="home-match-card ui-card-reveal"
+                    style={{ '--ui-reveal-delay': `${Math.min(matchIndex, 5) * 55}ms` }}
                     onClick={() => navigate(`/results?matchId=${match.id}`)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -634,21 +636,23 @@ export default function Home() {
           </div>
 
           {teamsLoading ? (
-            <div className="loading">
-              Loading teams
-              <span className="loading-dots">
-                <span />
-                <span />
-                <span />
-              </span>
+            <div className="ui-skeleton-grid home-loading-skeleton" role="status" aria-label="Loading teams">
+              {[0, 1, 2].map((item) => (
+                <div className="ui-skeleton-card" key={item} aria-hidden="true">
+                  <div className="ui-skeleton" />
+                  <div className="ui-skeleton" />
+                  <div className="ui-skeleton" />
+                </div>
+              ))}
             </div>
           ) : teams.length > 0 ? (
             <div className="home-teams-grid">
-              {teams.map((t) => (
+              {teams.map((t, teamIndex) => (
                 <Link
                   key={t.id}
                   to={`/teams/${encodeURIComponent(t.id)}`}
-                  className="home-team-card home-team-card-link"
+                  className="home-team-card home-team-card-link ui-card-reveal"
+                  style={{ '--ui-reveal-delay': `${Math.min(teamIndex, 8) * 45}ms` }}
                   aria-label={`View ${formatTeamName(t.name)} team profile`}
                 >
                   <div className="home-team-emblem" aria-hidden="true">
