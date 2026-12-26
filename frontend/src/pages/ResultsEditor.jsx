@@ -206,6 +206,9 @@ function MatchRow({ match, onUpdated }) {
         .toUpperCase()
         .replace(/[\s-]+/g, '_');
     const isKnockout = Boolean(stage && !['GROUP', 'GROUP_STAGE'].includes(stage));
+    const isSchedulePending = status === 'SCHEDULE_PENDING';
+    const scheduleEditable =
+        ['PENDING', 'SCHEDULED', 'SCHEDULE_PENDING'].includes(status);
 
     const isNormalTimeTied =
         homeScore !== '' &&
@@ -215,8 +218,9 @@ function MatchRow({ match, onUpdated }) {
         status !== 'AWARDED' &&
         (isNormalTimeTied || homePenalties !== '' || awayPenalties !== '');
     const statusLabel =
-        MATCH_STATUS_OPTIONS.find((option) => option.value === status)?.label ||
-        status;
+        status === 'SCHEDULE_PENDING'
+            ? 'Schedule Pending'
+            : (MATCH_STATUS_OPTIONS.find((option) => option.value === status)?.label || status);
     const isFinished = status === 'FINISHED' && getMatchStatus(match) === 'FINISHED';
     const isAwarded = status === 'AWARDED' && getMatchStatus(match) === 'AWARDED';
     const isFinalized = isFinished || isAwarded;
@@ -353,6 +357,10 @@ function MatchRow({ match, onUpdated }) {
 
     const handleSaveSchedule = async () => {
         setMessage('');
+        if (!scheduleEditable) {
+            setMessage('Schedule editing is locked. Reopen the match before changing its schedule.');
+            return;
+        }
         if (!matchDate || !kickoffTime) {
             setMessage('Select both a match date and kick-off time.');
             return;
@@ -366,6 +374,10 @@ function MatchRow({ match, onUpdated }) {
                 kickoff_time: kickoffTime,
                 venue
             });
+            setStatus('SCHEDULED');
+            setMatchDate(matchDate);
+            setKickoffTime(kickoffTime);
+            setVenue(venue);
             setMessage('Match schedule updated.');
             window.dispatchEvent(new CustomEvent('match-updated', {
                 detail: { match_id: match.id }
@@ -639,6 +651,38 @@ function MatchRow({ match, onUpdated }) {
         }
     };
 
+    const handleSetSchedulePending = async () => {
+        setMessage('');
+        if (!['PENDING', 'SCHEDULED'].includes(status)) {
+            setMessage('Schedule Pending is only available for unplayed matches.');
+            return;
+        }
+        if (!window.confirm(
+            'Mark this fixture Schedule Pending? Its old date and kick-off time will no longer be presented as confirmed.'
+        )) {
+            return;
+        }
+
+        try {
+            setSavingSchedule(true);
+            await callAdminApi('admin.matches.setSchedulePending', {
+                match_id: match.id
+            });
+            setStatus('SCHEDULE_PENDING');
+            setMatchDate('');
+            setKickoffTime('');
+            setVenue('');
+            setMessage('Fixture marked Schedule Pending.');
+            window.dispatchEvent(new CustomEvent('match-updated', {
+                detail: { match_id: match.id }
+            }));
+        } catch (error) {
+            setMessage(error?.message || 'Unable to mark fixture Schedule Pending.');
+        } finally {
+            setSavingSchedule(false);
+        }
+    };
+
     return (
         <div className="results-match-card">
             <div className="results-match-top">
@@ -672,70 +716,93 @@ function MatchRow({ match, onUpdated }) {
                     </div>
 
                     <div className="results-match-meta">
-                        {match.match_date && (
+                        {isSchedulePending && (
+                            <span className="results-schedule-pending-meta">
+                                <strong>Status</strong>
+                                SCHEDULE PENDING
+                            </span>
+                        )}
+                        {!isSchedulePending && match.match_date && (
                             <span>
                                 <strong>Date</strong>
                                 {match.match_date}
                             </span>
                         )}
 
-                        {match.kickoff_time && (
+                        {!isSchedulePending && match.kickoff_time && (
                             <span>
                                 <strong>Kickoff</strong>
                                 {match.kickoff_time}
                             </span>
                         )}
 
-                        {match.venue && (
+                        {!isSchedulePending && match.venue && (
                             <span>
                                 <strong>Venue</strong>
                                 {match.venue}
                             </span>
                         )}
                     </div>
-                    <details className="results-schedule-editor">
-                        <summary>Edit date, kick-off time and venue</summary>
-                        <div className="results-schedule-editor-fields">
-                            <label>
-                                Match date
-                                <input
-                                    aria-label={`Match date for ${match.home_team_name || 'Home Team'} vs ${match.away_team_name || 'Away Team'}`}
-                                    type="date"
-                                    value={matchDate}
-                                    onChange={(event) => setMatchDate(event.target.value)}
-                                    required
-                                />
-                            </label>
-                            <label>
-                                Kick-off time
-                                <input
-                                    aria-label={`Kick-off time for ${match.home_team_name || 'Home Team'} vs ${match.away_team_name || 'Away Team'}`}
-                                    type="time"
-                                    value={kickoffTime}
-                                    onChange={(event) => setKickoffTime(event.target.value)}
-                                    required
-                                />
-                            </label>
-                            <label>
-                                Venue
-                                <input
-                                    aria-label={`Venue for ${match.home_team_name || 'Home Team'} vs ${match.away_team_name || 'Away Team'}`}
-                                    type="text"
-                                    maxLength={200}
-                                    value={venue}
-                                    onChange={(event) => setVenue(event.target.value)}
-                                />
-                            </label>
-                            <button
-                                type="button"
-                                className="results-small-button"
-                                onClick={handleSaveSchedule}
-                                disabled={savingSchedule || saving || savingStatus || finishing}
-                            >
-                                {savingSchedule ? 'Saving…' : 'Save schedule'}
-                            </button>
+                    {scheduleEditable ? (
+                        <details className="results-schedule-editor">
+                            <summary>Edit date, kick-off time and venue</summary>
+                            <div className="results-schedule-editor-fields">
+                                <label>
+                                    Match date
+                                    <input
+                                        aria-label={`Match date for ${match.home_team_name || 'Home Team'} vs ${match.away_team_name || 'Away Team'}`}
+                                        type="date"
+                                        value={matchDate}
+                                        onChange={(event) => setMatchDate(event.target.value)}
+                                        required
+                                    />
+                                </label>
+                                <label>
+                                    Kick-off time
+                                    <input
+                                        aria-label={`Kick-off time for ${match.home_team_name || 'Home Team'} vs ${match.away_team_name || 'Away Team'}`}
+                                        type="time"
+                                        value={kickoffTime}
+                                        onChange={(event) => setKickoffTime(event.target.value)}
+                                        required
+                                    />
+                                </label>
+                                <label>
+                                    Venue
+                                    <input
+                                        aria-label={`Venue for ${match.home_team_name || 'Home Team'} vs ${match.away_team_name || 'Away Team'}`}
+                                        type="text"
+                                        maxLength={200}
+                                        value={venue}
+                                        onChange={(event) => setVenue(event.target.value)}
+                                    />
+                                </label>
+                                <button
+                                    type="button"
+                                    className="results-small-button"
+                                    onClick={handleSaveSchedule}
+                                    disabled={savingSchedule || saving || savingStatus || finishing}
+                                >
+                                    {savingSchedule ? 'Saving…' : 'Save schedule'}
+                                </button>
+                                {['PENDING', 'SCHEDULED'].includes(status) && (
+                                    <button
+                                        type="button"
+                                        className="results-small-button results-schedule-pending-button"
+                                        onClick={handleSetSchedulePending}
+                                        disabled={savingSchedule || saving || savingStatus || finishing}
+                                    >
+                                        Set Schedule Pending
+                                    </button>
+                                )}
+                            </div>
+                        </details>
+                    ) : (
+                        <div className="results-schedule-editor results-schedule-editor-locked">
+                            <strong>Schedule editing locked.</strong>
+                            {' '}Reopen this match before changing its date, kick-off time or venue.
                         </div>
-                    </details>
+                    )}
                 </div>
 
                 <div className="results-match-controls">
@@ -1166,10 +1233,10 @@ export default function ResultsEditor() {
             categoryFilter === 'all' || getMatchCategory(match) === categoryFilter;
         const matchesStatus =
             statusFilter === 'all' ||
-            (statusFilter === 'upcoming' && ['PENDING', 'SCHEDULED', 'POSTPONED'].includes(status)) ||
+            (statusFilter === 'upcoming' && ['PENDING', 'SCHEDULED', 'POSTPONED', 'SCHEDULE_PENDING'].includes(status)) ||
             (statusFilter === 'live' && status === 'LIVE') ||
             (statusFilter === 'finished' && ['FINISHED', 'AWARDED'].includes(status)) ||
-            (statusFilter === 'other' && !['PENDING', 'SCHEDULED', 'POSTPONED', 'LIVE', 'FINISHED', 'AWARDED'].includes(status));
+            (statusFilter === 'other' && !['PENDING', 'SCHEDULED', 'POSTPONED', 'SCHEDULE_PENDING', 'LIVE', 'FINISHED', 'AWARDED'].includes(status));
         const searchableText = [
             match.home_team_name,
             match.away_team_name,
@@ -1185,7 +1252,7 @@ export default function ResultsEditor() {
     });
     const liveCount = matches.filter((match) => getMatchStatus(match) === 'LIVE').length;
     const scheduledCount = matches.filter((match) =>
-        ['PENDING', 'SCHEDULED'].includes(getMatchStatus(match))
+        ['PENDING', 'SCHEDULED', 'POSTPONED', 'SCHEDULE_PENDING'].includes(getMatchStatus(match))
     ).length;
     const finishedCount = matches.filter((match) =>
         ['FINISHED', 'AWARDED'].includes(getMatchStatus(match))

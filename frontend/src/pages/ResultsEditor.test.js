@@ -58,6 +58,34 @@ function getMatchStatusUpdateButton() {
   return document.querySelector('.results-control-group .results-small-button');
 }
 
+test('unplayed matches can be marked Schedule Pending and confirmed again', async () => {
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+  renderScheduledMatch();
+
+  const matchTeam = await screen.findByText('Eagle FC', { selector: '.results-team-name' });
+  const matchCard = matchTeam.closest('.results-match-card');
+  fireEvent.click(within(matchCard).getByText('Edit date, kick-off time and venue'));
+  fireEvent.click(within(matchCard).getByRole('button', { name: 'Set Schedule Pending' }));
+
+  await waitFor(() => {
+    expect(callAdminApi).toHaveBeenCalledWith('admin.matches.setSchedulePending', {
+      match_id: 'match-1'
+    });
+  });
+  expect(confirm).toHaveBeenCalled();
+  expect(within(matchCard).getByText('SCHEDULE PENDING')).toBeInTheDocument();
+  confirm.mockRestore();
+});
+
+test('finished matches lock schedule editing until reopened', async () => {
+  render(<ResultsEditor />);
+  await screen.findByText('Eagle FC', { selector: '.results-team-name' });
+
+  expect(screen.getByText(/Schedule editing locked/i)).toBeInTheDocument();
+  expect(screen.queryByText('Edit date, kick-off time and venue')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Set Schedule Pending' })).not.toBeInTheDocument();
+});
+
 test('finished matches remain available with their category separate from stage', async () => {
   render(<ResultsEditor />);
 

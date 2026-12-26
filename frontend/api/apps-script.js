@@ -27,6 +27,7 @@ const ADMIN_ACTIONS = new Set([
   'admin.teamDisqualifications.reverse',
   'admin.matches.setResult',
   'admin.matches.updateSchedule',
+  'admin.matches.setSchedulePending',
   'admin.matches.setPeriod',
   'admin.matches.setStatus',
   'admin.matches.markFinished',

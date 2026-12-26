@@ -180,6 +180,39 @@ describe('Apps Script proxy Support click actions', () => {
     });
   });
 
+  test('allows Schedule Pending and confirmed schedule updates only through authenticated Admin matches actions', async () => {
+    const pendingResponse = createResponse();
+    await handler({
+      method: 'POST',
+      body: {
+        action: 'admin.matches.setSchedulePending',
+        idToken: 'firebase-token',
+        match_id: 'match-1'
+      }
+    }, pendingResponse);
+
+    expect(pendingResponse.statusCode).toBe(200);
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({
+      action: 'admin.matches.setSchedulePending',
+      idToken: 'firebase-token',
+      match_id: 'match-1'
+    });
+
+    const confirmedResponse = createResponse();
+    await handler({
+      method: 'POST',
+      body: {
+        action: 'admin.matches.updateSchedule',
+        idToken: 'firebase-token',
+        match_id: 'match-1',
+        match_date: '2026-10-12',
+        kickoff_time: '18:30'
+      }
+    }, confirmedResponse);
+
+    expect(confirmedResponse.statusCode).toBe(200);
+  });
+
   test('rejects disqualification mutations without an authenticated ID token', async () => {
     const response = createResponse();
 

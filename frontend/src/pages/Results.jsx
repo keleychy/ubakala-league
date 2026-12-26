@@ -352,6 +352,11 @@ const styles = `
     color: #8a5a16;
   }
 
+  .results-status.schedule_pending {
+    background: #fff8df;
+    color: #806116;
+  }
+
   .results-status.cancelled {
     background: #fcecec;
     color: #a63b3b;
@@ -803,6 +808,7 @@ const getStageName = (match) => {
 };
 
 const getMatchDate = (match) => {
+  if (getMatchStatusCode(match) === 'SCHEDULE_PENDING') return null;
   return (
     match?.actual_start ||
     match?.kickoff_at ||
@@ -813,7 +819,7 @@ const getMatchDate = (match) => {
 };
 
 const RESULT_STATUSES = new Set(['LIVE', 'FINISHED', 'AWARDED']);
-const FIXTURE_STATUSES = new Set(['PENDING', 'SCHEDULED', 'POSTPONED']);
+const FIXTURE_STATUSES = new Set(['PENDING', 'SCHEDULED', 'POSTPONED', 'SCHEDULE_PENDING']);
 const OTHER_KNOWN_STATUSES = new Set(['CANCELLED', 'ABANDONED', 'VOID']);
 const KNOWN_STATUSES = new Set([
   ...RESULT_STATUSES,
@@ -1423,13 +1429,17 @@ const Results = ({ mode = 'results' }) => {
 
         <div className="results-match-footer">
           <span>
-            {matchDate
+            {statusCode === 'SCHEDULE_PENDING'
+              ? 'SCHEDULE PENDING'
+              : matchDate
               ? formatMatchSchedule(match)
               : 'Schedule pending'}
           </span>
 
           <span className="results-match-venue">
-            {match?.venue || match?.location || (isFixturesPage ? 'Venue to be confirmed' : '')}
+            {statusCode === 'SCHEDULE_PENDING'
+              ? (isFixturesPage ? 'Venue to be confirmed' : '')
+              : (match?.venue || match?.location || (isFixturesPage ? 'Venue to be confirmed' : ''))}
           </span>
         </div>
       </article>

@@ -1776,6 +1776,28 @@
   color: #936321;
 }
 
+.results-status-schedule_pending {
+  border-color: #d4c8a5;
+  background: #fff8df;
+  color: #806116;
+}
+
+.results-schedule-pending-meta {
+  color: #806116;
+}
+
+.results-schedule-pending-button {
+  border-color: #d4c8a5;
+  background: #fff8df;
+  color: #806116;
+}
+
+.results-schedule-editor-locked {
+  color: #7a4c16;
+  background: #fff8eb;
+  border-color: #efd8ae;
+}
+
 .results-match-teams {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);

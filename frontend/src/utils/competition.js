@@ -53,7 +53,9 @@ const STAGE_LABELS = {
 };
 
 const MATCH_STATUS_LABELS = {
+  PENDING: 'Pending',
   SCHEDULED: 'Scheduled',
+  SCHEDULE_PENDING: 'Schedule Pending',
   LIVE: 'Live',
   FINISHED: 'Full Time',
   AWARDED: 'Awarded',

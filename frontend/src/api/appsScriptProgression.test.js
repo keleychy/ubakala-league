@@ -1069,7 +1069,7 @@ describe('Apps Script knockout progression safety', () => {
   test('schedule edits update only existing schedule fields and do not recalculate progression', () => {
     const match = makeMatch({
       id: 'existing-match',
-      status: 'FINISHED',
+      status: 'SCHEDULED',
       home_team_id: 'team-home',
       away_team_id: 'team-away',
       home_score: 2,
@@ -1102,7 +1102,7 @@ describe('Apps Script knockout progression safety', () => {
       venue: 'New Ground'
     });
     expect(match).toMatchObject({
-      status: 'FINISHED',
+      status: 'SCHEDULED',
       home_team_id: 'team-home',
       away_team_id: 'team-away',
       home_score: 2,
@@ -1116,7 +1116,8 @@ describe('Apps Script knockout progression safety', () => {
       {
         match_date: '2026-10-12',
         kickoff_time: '08:30',
-        venue: 'New Ground'
+        venue: 'New Ground',
+        status: 'SCHEDULED'
       },
       { email: 'editor@example.com', role: 'ResultsEditor' },
       'match.schedule.updated',
@@ -1125,6 +1126,75 @@ describe('Apps Script knockout progression safety', () => {
     expect(context.recalculateGroupQualifications_).not.toHaveBeenCalled();
     expect(context.recalculateKnockoutProgression_).not.toHaveBeenCalled();
   });
+
+    test('Schedule Pending is append-safe and confirmed saves restore SCHEDULED', () => {
+      const match = makeMatch({
+        id: 'existing-match',
+        status: 'SCHEDULED',
+        match_date: '2026-10-12',
+        kickoff_time: '18:30',
+        venue: 'Old Ground',
+        home_team_id: 'team-home',
+        away_team_id: 'team-away',
+        home_score: '',
+        away_score: ''
+      });
+      const context = createAppsScriptContext([match]);
+      const user = { email: 'admin@example.com', role: 'admin' };
+
+      context.setMatchSchedulePending_(
+        { match_id: 'existing-match' },
+        user
+      );
+      expect(match.status).toBe('SCHEDULE_PENDING');
+      expect(match).toMatchObject({
+        id: 'existing-match',
+        match_date: '2026-10-12',
+        kickoff_time: '18:30',
+        home_team_id: 'team-home',
+        away_team_id: 'team-away',
+        home_score: '',
+        away_score: ''
+      });
+
+      context.updateMatchSchedule_(
+        {
+          match_id: 'existing-match',
+          match_date: '2026-10-20',
+          kickoff_time: '19:45',
+          venue: 'New Ground'
+        },
+        user
+      );
+      expect(match).toMatchObject({
+        status: 'SCHEDULED',
+        match_date: '2026-10-20',
+        kickoff_time: '19:45',
+        venue: 'New Ground',
+        home_team_id: 'team-home',
+        away_team_id: 'team-away',
+        home_score: '',
+        away_score: ''
+      });
+    });
+
+    test('finished matches reject normal schedule edits', () => {
+      const match = makeMatch({
+        id: 'finished-match',
+        status: 'FINISHED',
+        home_score: 2,
+        away_score: 1
+      });
+      const context = createAppsScriptContext([match]);
+
+      expect(() => context.updateMatchSchedule_({
+        match_id: 'finished-match',
+        match_date: '2026-10-20',
+        kickoff_time: '19:45'
+      }, { email: 'admin@example.com', role: 'admin' })).toThrow(
+        /only available for unplayed matches/i
+      );
+    });
 
   test('schedule edits reject invalid dates, times, unknown matches, and unauthorized users', () => {
     const match = makeMatch({ id: 'existing-match' });

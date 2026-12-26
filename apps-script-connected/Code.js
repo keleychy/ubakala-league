@@ -623,6 +623,10 @@ function handleAdminPost_(body, user) {
     requireAdminPermission_(user, 'matches');
     return updateMatchSchedule_(body, user);
   }
+  if (action === 'admin.matches.setSchedulePending') {
+    requireAdminPermission_(user, 'matches');
+    return setMatchSchedulePending_(body, user);
+  }
   if (action === 'admin.matches.setPeriod') {
     requireAdminPermission_(user, 'matches');
     return setMatchPeriod_(body, user);
@@ -1044,10 +1048,16 @@ function updateMatchSchedule_(body, user) {
   const match = getSheetRecords('Matches')
     .find(record => String(record.id) === String(id));
   if (!match) throw apiError_('Match not found');
+  const status = String(match.status || 'PENDING').trim().toUpperCase();
+  const allowedStatuses = ['PENDING', 'SCHEDULED', 'SCHEDULE_PENDING'];
+  if (!allowedStatuses.includes(status)) {
+    throw apiError_('Schedule editing is only available for unplayed matches');
+  }
 
   const updates = {
     match_date: normalizeDate_(body.match_date),
-    kickoff_time: normalizeTime_(body.kickoff_time)
+    kickoff_time: normalizeTime_(body.kickoff_time),
+    status: 'SCHEDULED'
   };
   if (!updates.match_date) {
     throw apiError_('match_date is required');
@@ -1069,6 +1079,27 @@ function updateMatchSchedule_(body, user) {
     user,
     'match.schedule.updated',
     'Match date, kick-off time, or venue updated in the Admin Results Editor'
+  );
+}
+
+function setMatchSchedulePending_(body, user) {
+  const id = requireRecordId_(body, 'match id');
+  const match = getSheetRecords('Matches')
+    .find(record => String(record.id) === String(id));
+  if (!match) throw apiError_('Match not found');
+
+  const status = String(match.status || 'PENDING').trim().toUpperCase();
+  if (!['PENDING', 'SCHEDULED'].includes(status)) {
+    throw apiError_('Schedule Pending is only available for unplayed matches');
+  }
+
+  return updateRecordFieldsAndAudit_(
+    'Matches',
+    id,
+    { status: 'SCHEDULE_PENDING', current_period: 'NOT_STARTED' },
+    user,
+    'match.schedule.pending',
+    'Confirmed fixture date and kick-off changed to Schedule Pending'
   );
 }
 

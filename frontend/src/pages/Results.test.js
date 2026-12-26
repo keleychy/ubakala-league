@@ -267,6 +267,30 @@ test('fixtures show only unplayed matches as an ungrouped list with full schedul
   expect(screen.getByRole('region', { name: 'Fixtures filters' })).toBeInTheDocument();
 });
 
+test('public Fixtures show Schedule Pending without outdated date or venue', async () => {
+  api.getMatches.mockResolvedValue([{
+    id: 'pending-schedule',
+    status: 'SCHEDULE_PENDING',
+    season: { id: 'senior-season', category: 'senior_boys' },
+    stage: 'GROUP',
+    home_team: { name: 'Pending Eagles' },
+    away_team: { name: 'Pending Rangers' },
+    match_date: '2026-10-12',
+    kickoff_time: '18:30',
+    venue: 'Old Ground'
+  }]);
+
+  render(<Fixtures />);
+  const homeTeam = await screen.findByText('Pending Eagles', {
+    selector: '.results-team.home'
+  });
+  const fixtureCard = homeTeam.closest('.results-match-card');
+  expect(within(fixtureCard).getByText('SCHEDULE PENDING')).toBeInTheDocument();
+  expect(within(fixtureCard).queryByText(/Oct 12, 2026/)).not.toBeInTheDocument();
+  expect(within(fixtureCard).queryByText('Old Ground')).not.toBeInTheDocument();
+  expect(within(fixtureCard).getByText('Venue to be confirmed')).toBeInTheDocument();
+});
+
 test('public Fixtures show persisted schedule details returned by the API', async () => {
   api.getMatches.mockResolvedValue([{
     id: 'updated-schedule',
