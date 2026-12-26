@@ -257,7 +257,7 @@ export default function AdminPredictions() {
         )}
 
         {!summary && loadingSummary && (
-          <ContentSkeleton variant="dashboard" label="Loading Predictions Centre administration" />
+          <ContentSkeleton variant="statistics" label="Loading Predictions Centre administration" />
         )}
 
         {summary && (

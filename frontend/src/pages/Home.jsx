@@ -629,7 +629,7 @@ export default function Home() {
           </div>
 
           {teamsLoading ? (
-            <ContentSkeleton variant="cards" label="Loading participating teams" />
+            <ContentSkeleton variant="team-cards" label="Loading participating teams" />
           ) : teams.length > 0 ? (
             <div className="home-teams-grid">
               {teams.map((t, teamIndex) => (

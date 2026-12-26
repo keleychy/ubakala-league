@@ -363,7 +363,7 @@ export default function TeamProfile() {
     return (
       <div className="league-polish-page">
         <main className="league-polish-content">
-          <ContentSkeleton variant="article" label="Loading team profile" />
+          <ContentSkeleton variant="profile" label="Loading team profile" />
         </main>
       </div>
     );

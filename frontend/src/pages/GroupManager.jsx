@@ -163,7 +163,7 @@ export default function GroupManager() {
         </div>
 
       {message && <div className={`league-page-status${message.includes('Failed') || message.includes('Select') ? ' league-page-status--error' : ''}`}>{message}</div>}
-      {loading && groups.length === 0 && <ContentSkeleton variant="cards" label="Loading groups" />}
+      {loading && groups.length === 0 && <ContentSkeleton variant="groups" label="Loading groups" />}
       {!loading && groups.length === 0 && <div className="league-page-empty">No groups found for this season.</div>}
 
       <div className="league-manager-groups">

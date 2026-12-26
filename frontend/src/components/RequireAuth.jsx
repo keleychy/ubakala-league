@@ -90,7 +90,7 @@ export default function RequireAuth({ children, allowedRoles = [] }) {
     return (
       <div className="league-polish-page">
         <main className="league-polish-content">
-          <ContentSkeleton variant="dashboard" count={3} label="Checking administrator access" />
+          <ContentSkeleton variant="text" label="Checking administrator access" />
         </main>
       </div>
     );

@@ -484,7 +484,7 @@ export default function Predictions() {
             <div className="predictions-eyebrow">Community football predictions</div>
             <h1>Ubakala Unity Cup Predictions Centre</h1>
           </header>
-          <ContentSkeleton variant="cards" label="Loading Predictions Centre" />
+          <ContentSkeleton variant="text" label="Loading Predictions Centre" />
         </div>
       </main>
     );

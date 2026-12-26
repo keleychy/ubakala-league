@@ -293,8 +293,12 @@ export default function TeamDisqualificationsAdmin() {
 
         {loading ? (
           <div className="team-disqualification-loading">
-            <ContentSkeleton variant="form" label="Loading disqualification form" />
-            <ContentSkeleton variant="table" count={4} label="Loading disqualification records" />
+            <ContentSkeleton
+              variant="form"
+              fieldTypes={['select', 'select', 'select', 'textarea', 'input', 'input', 'textarea']}
+              label="Loading disqualification form"
+            />
+            <ContentSkeleton variant="table" count={4} columns={6} label="Loading disqualification records" />
           </div>
         ) : (
           <>

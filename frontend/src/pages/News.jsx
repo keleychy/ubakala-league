@@ -82,7 +82,7 @@ const News = () => {
         </header>
 
         {loading && (
-          <ContentSkeleton variant="cards" count={6} label="Loading news articles" />
+          <ContentSkeleton variant="news-cards" count={6} label="Loading news articles" />
         )}
         {error && (
           <div className="league-page-status league-page-status--error" role="alert">

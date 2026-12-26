@@ -156,7 +156,11 @@ export default function TeamProfilesAdmin() {
         )}
 
         {loading ? (
-          <ContentSkeleton variant="form" label="Loading team profiles" />
+          <ContentSkeleton
+            variant="form"
+            fieldTypes={['select', 'input', 'textarea', 'textarea', 'input']}
+            label="Loading team profiles"
+          />
         ) : teams.length === 0 && !error ? (
           <div className="league-page-empty">No teams are available to edit.</div>
         ) : error && teams.length === 0 ? (

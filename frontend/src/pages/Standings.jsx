@@ -1171,7 +1171,7 @@ const Standings = () => {
         )}
 
         {loading && (
-          <ContentSkeleton variant="table" count={5} label="Loading group standings" />
+          <ContentSkeleton variant="table" count={5} columns={10} label="Loading group standings" />
         )}
 
         {!loading && standings.length > 0 && (

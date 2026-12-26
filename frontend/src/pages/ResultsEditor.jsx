@@ -1279,7 +1279,10 @@ export default function ResultsEditor() {
                         <p>Update scores, match status and playing period from one place.</p>
                     </div>
                 </div>
-                <ContentSkeleton variant="matches" count={4} label="Loading matches" />
+                <div className="results-editor-summary">
+                    <ContentSkeleton variant="statistics" count={4} label="Loading match summary statistics" />
+                </div>
+                <ContentSkeleton variant="match-editor" count={4} label="Loading matches" />
             </div>
         );
     }
