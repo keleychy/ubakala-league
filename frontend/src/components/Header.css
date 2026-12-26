@@ -336,7 +336,7 @@
 ========================================= */
 
 .site-header .nav-mobile {
-  display: none;
+  display: flex;
   position: absolute;
   top: calc(100% + 9px);
   right: 12px;
@@ -350,23 +350,22 @@
   background: #ffffff;
   box-shadow: 0 12px 30px rgba(16, 43, 80, 0.18);
   z-index: 1100;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-9px) scale(.97);
+  transform-origin: top right;
+  transition:
+    opacity 230ms ease,
+    transform 230ms cubic-bezier(.2, .75, .25, 1),
+    visibility 230ms;
 }
 
 .site-header .nav-mobile.open {
-  display: flex;
-  transform-origin: top right;
-  animation: mobile-nav-enter 190ms cubic-bezier(.2, .75, .25, 1) both;
-}
-
-@keyframes mobile-nav-enter {
-  from {
-    opacity: 0;
-    transform: translateY(-8px) scale(.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
 }
 
 .site-header .mobile-nav-heading {
