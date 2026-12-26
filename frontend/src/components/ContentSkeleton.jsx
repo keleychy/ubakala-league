@@ -7,6 +7,7 @@ const VARIANT_COUNTS = {
   matches: 3,
   table: 1,
   bracket: 1,
+  'article-list': 5,
   article: 1
 };
 
@@ -60,6 +61,7 @@ export default function ContentSkeleton({
   className = ''
 }) {
   const isArticle = variant === 'article';
+  const isArticleList = variant === 'article-list';
   const isInline = variant === 'inline';
   const isForm = variant === 'form';
   const isTable = variant === 'table';
@@ -71,13 +73,15 @@ export default function ContentSkeleton({
     isTable ? 'ui-skeleton-table-layout' : '',
     isBracket ? 'ui-skeleton-bracket-layout' : '',
     isArticle ? 'ui-skeleton-article-layout' : '',
+    isArticleList ? 'ui-skeleton-article-list-layout' : '',
     isInline ? 'ui-skeleton-inline-layout' : '',
     isDashboard ? 'ui-skeleton-dashboard-layout' : '',
     className
   ].filter(Boolean).join(' ');
+  const Container = isInline ? 'span' : 'div';
 
   return (
-    <div
+    <Container
       className={containerClass}
       role="status"
       aria-label={label}
@@ -123,6 +127,22 @@ export default function ContentSkeleton({
             </section>
           ))}
         </div>
+      ) : isArticleList ? (
+        <div className="ui-skeleton-article-list" aria-hidden="true">
+          {Array.from({ length: count }, (_, index) => (
+            <div className="ui-skeleton-article-row" key={index}>
+              <span className="ui-skeleton-article-thumb" />
+              <div className="ui-skeleton-article-copy">
+                <SkeletonLines count={3} />
+              </div>
+              <div className="ui-skeleton-article-actions">
+                <span />
+                <span />
+                <span />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="ui-skeleton-grid">
           {Array.from({ length: count }, (_, index) => (
@@ -130,6 +150,6 @@ export default function ContentSkeleton({
           ))}
         </div>
       )}
-    </div>
+    </Container>
   );
 }

@@ -429,6 +429,7 @@ textarea:focus-visible {
   .ui-skeleton-line,
   .ui-skeleton-article-image,
   .ui-skeleton-match-score,
+  .ui-skeleton-article-thumb,
   .ui-card-reveal {
     animation: none;
   }

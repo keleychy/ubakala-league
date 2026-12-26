@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { callAdminApi } from '../api/adminApi';
 import { signOutAdmin } from '../api/firebaseAuth';
@@ -15,13 +15,6 @@ function formatDate(value) {
         month: 'short',
         day: 'numeric',
     });
-}
-
-function getExcerpt(content, length = 140) {
-    const plainText = String(content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-    return plainText.length > length
-        ? `${plainText.slice(0, length).trim()}…`
-        : plainText;
 }
 
 function getArticleParagraphs(content) {
@@ -41,13 +34,52 @@ export default function NewsUploader() {
     const [author, setAuthor] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [loadingPosts, setLoadingPosts] = useState(true);
+    const [loadError, setLoadError] = useState('');
     const [message, setMessage] = useState(null);
     const [errors, setErrors] = useState({});
     const [imgValid, setImgValid] = useState(null);
     const [newsList, setNewsList] = useState([]);
+    const [articleStatus, setArticleStatus] = useState('published');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [dateFrom, setDateFrom] = useState('');
+    const [dateTo, setDateTo] = useState('');
+    const [pageSize, setPageSize] = useState(10);
+    const [page, setPage] = useState(1);
     const [editingId, setEditingId] = useState(null);
     const contentRef = useRef(null);
     const [selectionToRestore, setSelectionToRestore] = useState(null);
+    const publishedCount = newsList.filter(item => item.published === true).length;
+    const draftCount = newsList.filter(item => item.published === false).length;
+    const unspecifiedStatusCount = newsList.length - publishedCount - draftCount;
+    const countsUnavailable = newsList.length === 0 && (loadingPosts || Boolean(loadError));
+    const filteredNews = useMemo(() => newsList
+        .filter(item => {
+            const matchesStatus = articleStatus === 'all' ||
+                (articleStatus === 'published' && item.published === true) ||
+                (articleStatus === 'draft' && item.published === false);
+            const matchesQuery = String(item.title || '')
+                .toLocaleLowerCase()
+                .includes(searchQuery.trim().toLocaleLowerCase());
+            const publishedDate = String(item.published_at || item.created_at || '').slice(0, 10);
+            const matchesFrom = !dateFrom || (publishedDate && publishedDate >= dateFrom);
+            const matchesTo = !dateTo || (publishedDate && publishedDate <= dateTo);
+            return matchesStatus && matchesQuery && matchesFrom && matchesTo;
+        })
+        .sort((left, right) =>
+            String(right.published_at || right.created_at || '')
+                .localeCompare(String(left.published_at || left.created_at || ''))
+        ), [newsList, articleStatus, searchQuery, dateFrom, dateTo]);
+    const pageCount = Math.max(1, Math.ceil(filteredNews.length / pageSize));
+    const visiblePage = Math.min(page, pageCount);
+    const visibleNews = filteredNews.slice((visiblePage - 1) * pageSize, visiblePage * pageSize);
+
+    useEffect(() => {
+        setPage(1);
+    }, [articleStatus, searchQuery, dateFrom, dateTo, pageSize]);
+
+    useEffect(() => {
+        if (page > pageCount) setPage(pageCount);
+    }, [page, pageCount]);
 
     useLayoutEffect(() => {
         if (!selectionToRestore || !contentRef.current) return;
@@ -127,21 +159,22 @@ export default function NewsUploader() {
         setEditingId(null);
     }
 
-    async function loadNews() {
+    const loadNews = useCallback(async () => {
         setLoadingPosts(true);
         try {
             const items = await callAdminApi('admin.news.list');
             setNewsList(Array.isArray(items) ? items : []);
+            setLoadError('');
         } catch (error) {
-            setMessage({ type: 'error', text: error.message || 'Failed to load news' });
+            setLoadError(error.message || 'Failed to load news');
         } finally {
             setLoadingPosts(false);
         }
-    }
+    }, []);
 
     useEffect(() => {
         loadNews();
-    }, []);
+    }, [loadNews]);
 
     async function handleSubmit(event) {
         event.preventDefault();
@@ -297,6 +330,40 @@ export default function NewsUploader() {
                     </div>
                 )}
 
+                <section className="news-uploader-overview" aria-label="Publishing overview">
+                    <div className="news-uploader-overview-heading">
+                        <span className="news-uploader-kicker">Publishing overview</span>
+                    </div>
+                    <div className="news-uploader-overview-grid">
+                        <article className="news-uploader-stat">
+                            <span>Published</span>
+                            <strong>{countsUnavailable
+                                ? loadingPosts
+                                    ? <ContentSkeleton variant="inline" label="Loading published article count" />
+                                    : '—'
+                                : publishedCount}</strong>
+                        </article>
+                        <article className="news-uploader-stat">
+                            <span>Drafts</span>
+                            <strong>{countsUnavailable
+                                ? loadingPosts
+                                    ? <ContentSkeleton variant="inline" label="Loading draft article count" />
+                                    : '—'
+                                : draftCount}</strong>
+                        </article>
+                        {unspecifiedStatusCount > 0 && (
+                            <article className="news-uploader-stat">
+                                <span>Unspecified status</span>
+                                <strong>{countsUnavailable
+                                    ? loadingPosts
+                                        ? <ContentSkeleton variant="inline" label="Loading unspecified status count" />
+                                        : '—'
+                                    : unspecifiedStatusCount}</strong>
+                            </article>
+                        )}
+                    </div>
+                </section>
+
                 <section className="news-uploader-compose">
                     <div className="news-uploader-section-heading">
                         <div>
@@ -317,6 +384,13 @@ export default function NewsUploader() {
                             </button>
                         )}
                     </div>
+
+                    {loadError && newsList.length > 0 && (
+                        <div className="news-uploader-list-error" role="alert">
+                            Articles could not be refreshed: {loadError}
+                            <button type="button" onClick={loadNews}>Retry</button>
+                        </div>
+                    )}
 
                     <form className="news-uploader-form" onSubmit={handleSubmit} noValidate>
                         <label className="news-uploader-field news-uploader-field--wide">
@@ -547,23 +621,126 @@ export default function NewsUploader() {
                     <div className="news-uploader-section-heading">
                         <div>
                             <span className="news-uploader-kicker">Your content</span>
-                            <h2>Published articles</h2>
+                            <h2>{articleStatus === 'published' ? 'Published articles' : articleStatus === 'draft' ? 'Draft articles' : 'All articles'}</h2>
                             <p>
-                                {newsList.length} {newsList.length === 1 ? 'article' : 'articles'}
+                                {countsUnavailable
+                                    ? loadingPosts
+                                        ? <ContentSkeleton variant="inline" label="Loading article count" />
+                                        : 'Article count unavailable'
+                                    : `Showing ${filteredNews.length ? (visiblePage - 1) * pageSize + 1 : 0}–${Math.min(visiblePage * pageSize, filteredNews.length)} of ${filteredNews.length} matching · ${newsList.length} total`}
                             </p>
+                        </div>
+                        {loadingPosts && newsList.length > 0 && (
+                            <span className="news-uploader-refreshing" role="status">Refreshing articles…</span>
+                        )}
+                    </div>
+
+                    <div className="news-uploader-list-toolbar">
+                        <div className="news-uploader-status-tabs" role="group" aria-label="Article status">
+                            {[
+                                ['published', 'Published', publishedCount],
+                                ['draft', 'Drafts', draftCount],
+                                ['all', 'All', newsList.length]
+                            ].map(([value, label, count]) => (
+                                <button
+                                    type="button"
+                                    key={value}
+                                    className={articleStatus === value ? 'is-active' : ''}
+                                    aria-pressed={articleStatus === value}
+                                    onClick={() => setArticleStatus(value)}
+                                >
+                                    {label}<span>{countsUnavailable ? '—' : count}</span>
+                                </button>
+                            ))}
+                        </div>
+                        <div className="news-uploader-filters">
+                            <div className="news-uploader-search">
+                                <label className="news-uploader-visually-hidden" htmlFor="news-uploader-search">
+                                    Search article headlines
+                                </label>
+                                <input
+                                    id="news-uploader-search"
+                                    type="search"
+                                    value={searchQuery}
+                                    placeholder="Search headlines"
+                                    onChange={event => setSearchQuery(event.target.value)}
+                                />
+                                {searchQuery && (
+                                    <button type="button" aria-label="Clear search" onClick={() => setSearchQuery('')}>
+                                        Clear search
+                                    </button>
+                                )}
+                            </div>
+                            <label>
+                                <span className="news-uploader-visually-hidden">From date</span>
+                                <input type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} />
+                            </label>
+                            <label>
+                                <span className="news-uploader-visually-hidden">To date</span>
+                                <input type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} />
+                            </label>
+                            {(searchQuery || dateFrom || dateTo || articleStatus !== 'all') && (
+                                <button
+                                    type="button"
+                                    className="news-uploader-reset-filters"
+                                    onClick={() => {
+                                        setArticleStatus('all');
+                                        setSearchQuery('');
+                                        setDateFrom('');
+                                        setDateTo('');
+                                        setPage(1);
+                                    }}
+                                >
+                                    Clear filters
+                                </button>
+                            )}
                         </div>
                     </div>
 
-                    {loadingPosts ? (
-                        <ContentSkeleton variant="cards" count={3} label="Loading published articles" />
+                    {loadingPosts && newsList.length === 0 ? (
+                        <ContentSkeleton variant="article-list" count={5} label="Loading news articles" />
+                    ) : loadError && newsList.length === 0 ? (
+                        <div className="news-uploader-empty" role="alert">
+                            <h3>Articles could not be loaded</h3>
+                            <p>{loadError}</p>
+                            <button type="button" onClick={loadNews}>Try again</button>
+                        </div>
                     ) : newsList.length === 0 ? (
                         <div className="news-uploader-empty">
-                            <h3>No articles published yet</h3>
-                            <p>Your published articles will appear here so you can edit or remove them.</p>
+                            <h3>No articles yet</h3>
+                            <p>Articles you publish will appear here so you can review and manage them.</p>
+                        </div>
+                    ) : filteredNews.length === 0 && !searchQuery && !dateFrom && !dateTo ? (
+                        <div className="news-uploader-empty">
+                            <h3>{articleStatus === 'published' ? 'No published articles yet' : 'No draft articles yet'}</h3>
+                            <p>{articleStatus === 'published'
+                                ? 'Published stories will appear here after they are added.'
+                                : 'Draft stories will appear here if any are available.'}</p>
+                            {articleStatus !== 'all' && newsList.length > 0 && (
+                                <button type="button" onClick={() => setArticleStatus('all')}>View all articles</button>
+                            )}
+                        </div>
+                    ) : filteredNews.length === 0 ? (
+                        <div className="news-uploader-empty">
+                            <h3>No articles match these filters</h3>
+                            <p>Adjust your search or date range, or clear the filters to see more articles.</p>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setArticleStatus('all');
+                                    setSearchQuery('');
+                                    setDateFrom('');
+                                    setDateTo('');
+                                    setPage(1);
+                                }}
+                            >
+                                Clear filters
+                            </button>
                         </div>
                     ) : (
-                        <div className="news-uploader-post-list">
-                            {newsList.map((item) => {
+                        <>
+                        <div className="news-uploader-post-list" aria-live="polite">
+                            {visibleNews.map((item) => {
                                 const date = formatDate(item.published_at || item.created_at);
                                 return (
                                     <article
@@ -587,14 +764,15 @@ export default function NewsUploader() {
                                         )}
                                         <div className="news-uploader-post-copy">
                                             <div className="news-uploader-post-meta">
-                                                <span>{item.author || 'Ubakala Football League'}</span>
                                                 {date && <time dateTime={item.published_at || item.created_at}>{date}</time>}
+                                                <span className={`news-uploader-status news-uploader-status--${item.published === true ? 'published' : item.published === false ? 'draft' : 'unknown'}`}>
+                                                    {item.published === true ? 'Published' : item.published === false ? 'Draft' : 'Unspecified'}
+                                                </span>
+                                                {item.author && <span>{item.author}</span>}
                                             </div>
-                                            <h3>{item.title || 'Untitled article'}</h3>
-                                            {item.subtitle && <p className="news-uploader-post-subtitle">{item.subtitle}</p>}
-                                            <p className="news-uploader-post-excerpt">{getExcerpt(item.content)}</p>
+                                            <h3 title={item.title || 'Untitled article'}>{item.title || 'Untitled article'}</h3>
                                         </div>
-                                        <div className="news-uploader-post-actions">
+                                        <div className="news-uploader-post-actions" aria-label={`Actions for ${item.title || 'Untitled article'}`}>
                                             <Link to={`/news/${item.id}`} target="_blank" rel="noreferrer">
                                                 View
                                             </Link>
@@ -613,6 +791,29 @@ export default function NewsUploader() {
                                 );
                             })}
                         </div>
+                        <div className="news-uploader-pagination" aria-label="Article pagination">
+                            <label>
+                                Articles per page
+                                <select
+                                    value={pageSize}
+                                    onChange={event => setPageSize(Number(event.target.value))}
+                                >
+                                    {[10, 20, 50].map(size => (
+                                        <option key={size} value={size}>{size}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            <span>Page {visiblePage} of {pageCount}</span>
+                            <div>
+                                <button type="button" onClick={() => setPage(current => Math.max(1, current - 1))} disabled={visiblePage <= 1}>
+                                    Previous
+                                </button>
+                                <button type="button" onClick={() => setPage(current => Math.min(pageCount, current + 1))} disabled={visiblePage >= pageCount}>
+                                    Next
+                                </button>
+                            </div>
+                        </div>
+                        </>
                     )}
                 </section>
             </main>
