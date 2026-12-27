@@ -469,20 +469,53 @@
 
 .home-competition-progress {
   display: grid;
-  grid-template-columns: minmax(210px, 0.8fr) minmax(0, 1.2fr);
-  gap: 18px;
+  grid-template-columns: 58px minmax(210px, 0.75fr) minmax(0, 1.25fr);
+  gap: 16px;
   align-items: center;
   margin: 0 0 20px;
-  padding: 15px 17px;
-  border: 1px solid #e8dfc7;
-  border-left: 3px solid var(--home-gold);
-  background: #fffdf8;
+  padding: 15px 18px;
+  overflow: hidden;
+  border: 1px solid #d9c994;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, rgba(183, 143, 55, 0.1), transparent 24%),
+    linear-gradient(135deg, #fffdf7 0%, #f8f5ea 100%);
+  box-shadow: 0 8px 22px rgba(24, 44, 31, 0.06);
 }
 
 .home-competition-progress--complete {
   border-color: #e7dcc0;
-  border-left-color: #b58b35;
   background: #fcfaf4;
+}
+
+.home-competition-progress--awaiting {
+  grid-template-columns: 58px minmax(0, 1fr);
+  min-height: 92px;
+  background:
+    radial-gradient(circle at 92% 50%, rgba(183, 143, 55, 0.09), transparent 23%),
+    linear-gradient(135deg, #fcfaf4 0%, #f5f2e7 100%);
+}
+
+.home-competition-progress--confirmed {
+  grid-template-columns: 58px minmax(190px, 0.65fr) minmax(0, 1.35fr);
+}
+
+.home-championship-emblem {
+  display: flex;
+  width: 58px;
+  height: 58px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #dfc982;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 5px 14px rgba(105, 82, 30, 0.09);
+}
+
+.home-championship-emblem svg {
+  width: 38px;
+  height: 38px;
+  fill: #b58b35;
 }
 
 .home-competition-progress-copy .home-eyebrow {
@@ -493,7 +526,8 @@
 .home-competition-progress-copy h3 {
   margin: 0;
   color: var(--home-navy);
-  font-size: 15px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(17px, 2vw, 21px);
   line-height: 1.35;
 }
 
@@ -502,6 +536,76 @@
   color: var(--home-muted);
   font-size: 11px;
   line-height: 1.45;
+}
+
+.home-competition-progress-copy .home-finalists-awaiting {
+  margin-top: 6px;
+  color: #80621f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.home-confirmed-final-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-confirmed-final-list li {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: auto auto auto;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px solid #e8e0c7;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.home-confirmed-final-list li > span {
+  color: #80621f;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.home-confirmed-final-list li a {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  color: var(--home-navy);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+}
+
+.home-confirmed-final-list li a span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-confirmed-final-list li a strong {
+  color: #a27a28;
+  font-family: inherit;
+  font-size: 8px;
+  letter-spacing: 0.5px;
+}
+
+.home-confirmed-final-list time {
+  color: var(--home-muted);
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
 }
 
 .home-competition-progress-list {
@@ -1256,15 +1360,35 @@
   }
 
   .home-competition-progress {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 46px minmax(0, 1fr);
     gap: 11px;
     margin-bottom: 15px;
     padding: 12px;
   }
 
+  .home-competition-progress--awaiting,
+  .home-competition-progress--confirmed {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+
+  .home-championship-emblem {
+    width: 46px;
+    height: 46px;
+  }
+
+  .home-championship-emblem svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .home-confirmed-final-list,
   .home-competition-progress-list {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+  }
+
+  .home-confirmed-final-list {
+    grid-column: 1 / -1;
   }
 
   .home-competition-progress-list li {

@@ -19,6 +19,8 @@ import {
   getConfirmedFinalWinner,
   getCompetitionCategoryLabel,
   getMatchCategory,
+  getConfirmedFinalFixtures,
+  getConfirmedFinalists,
   getMatchStageLabel,
   getMatchStatusCode,
   getMatchStatusLabel,
@@ -27,8 +29,7 @@ import {
   shiftDateKey
 } from '../utils/competition';
 import {
-  getHomepageSeasonalMessage,
-  getScheduledFinalMatches
+  getHomepageSeasonalMessage
 } from '../utils/homepageSeasonal';
 
 export default function Home() {
@@ -348,9 +349,9 @@ export default function Home() {
     return champions.every(Boolean) ? champions : [];
   }, [activeSeasonIds, competitionMatches]);
   const seasonalMessage = getHomepageSeasonalMessage();
-  const scheduledFinals = getScheduledFinalMatches(competitionMatches);
+  const confirmedFinals = getConfirmedFinalFixtures(competitionMatches);
   const scheduledFinalIds = new Set(
-    scheduledFinals.map(match => String(match.id))
+    confirmedFinals.map(match => String(match.id))
   );
 
   return (
@@ -491,42 +492,66 @@ export default function Home() {
                 ))}
               </ul>
             </aside>
-          ) : scheduledFinals.length > 0 ? (
+          ) : confirmedFinals.length > 0 ? (
             <aside
-              className="home-competition-progress"
+              className="home-competition-progress home-competition-progress--confirmed"
               aria-label="Road to the finals"
             >
+              <div className="home-championship-emblem" aria-hidden="true">
+                <svg viewBox="0 0 64 64">
+                  <path d="M20 8h24v7h10v8c0 10-7 18-17 20v7h9v6H18v-6h9v-7c-10-2-17-10-17-20v-8h10V8zm-2 21h5c1 7 4 12 9 15-8-1-12-7-14-15zm28 0h-5c-1 7-4 12-9 15 8-1 12-7 14-15z" />
+                </svg>
+              </div>
               <div className="home-competition-progress-copy">
                 <p className="home-eyebrow">ROAD TO THE FINALS</p>
-                <h3>The season's final fixtures are scheduled</h3>
-                <p>Follow the confirmed championship matches across the competition.</p>
+                <h3>Championship match confirmed</h3>
+                <p>Confirmed finalists and official fixture details.</p>
               </div>
-              <ul className="home-competition-progress-list">
-                {scheduledFinals.map(match => {
+              <ul className="home-confirmed-final-list">
+                {confirmedFinals.map(match => {
+                  const finalists = getConfirmedFinalists(match);
                   const rawCategory = getMatchCategory(match) ||
                     seasonCategoryMap[String(match.season_id)];
                   const categoryLabel = rawCategory
                     ? getCompetitionCategoryLabel(rawCategory)
                     : match.season?.name || 'Competition final';
-                  const homeTeam = match.home_team?.name || match.home_team_name ||
-                    (typeof match.home_team === 'string' ? match.home_team : null) ||
-                    'Home team';
-                  const awayTeam = match.away_team?.name || match.away_team_name ||
-                    (typeof match.away_team === 'string' ? match.away_team : null) ||
-                    'Away team';
+                  const validSchedule = getMatchDateKey(match)
+                    ? formatMatchSchedule(match)
+                    : null;
 
                   return (
                     <li key={match.id}>
-                      <span>{categoryLabel} · {formatMatchSchedule(match)}</span>
+                      <span>{categoryLabel}</span>
                       <Link to={`/results?matchId=${encodeURIComponent(match.id)}`}>
-                        {homeTeam} vs {awayTeam}
+                        <span>{finalists.home.name}</span>
+                        <strong>VS</strong>
+                        <span>{finalists.away.name}</span>
                       </Link>
+                      {validSchedule && (
+                        <time>{validSchedule}</time>
+                      )}
                     </li>
                   );
                 })}
               </ul>
             </aside>
-          ) : null}
+          ) : (
+            <aside
+              className="home-competition-progress home-competition-progress--awaiting"
+              aria-label="Road to the finals"
+            >
+              <div className="home-championship-emblem" aria-hidden="true">
+                <svg viewBox="0 0 64 64">
+                  <path d="M20 8h24v7h10v8c0 10-7 18-17 20v7h9v6H18v-6h9v-7c-10-2-17-10-17-20v-8h10V8zm-2 21h5c1 7 4 12 9 15-8-1-12-7-14-15zm28 0h-5c-1 7-4 12-9 15 8-1 12-7 14-15z" />
+                </svg>
+              </div>
+              <div className="home-competition-progress-copy">
+                <p className="home-eyebrow">ROAD TO THE FINALS</p>
+                <h3>The race for the title continues.</h3>
+                <p className="home-finalists-awaiting"><em>Finalists to be confirmed.</em></p>
+              </div>
+            </aside>
+          )}
 
           {matchesLoading ? (
             <ContentSkeleton variant="matches" className="ui-skeleton-matches-layout" label="Loading homepage matches" />

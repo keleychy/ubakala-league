@@ -181,6 +181,64 @@ export function getConfirmedFinalWinner(match) {
   return null;
 }
 
+export function isUnresolvedTeamName(name) {
+  const normalized = String(name || '').trim();
+  if (!normalized) return true;
+  return (
+    /^winner\s*\d*$/i.test(normalized) ||
+    /^loser\s*\d*$/i.test(normalized) ||
+    /^to\s+be\s+(?:decided|confirmed)$/i.test(normalized) ||
+    /^tbd$/i.test(normalized) ||
+    /^unknown$/i.test(normalized)
+  );
+}
+
+export function getConfirmedFinalists(match) {
+  if (!isFinalMatch(match)) return null;
+
+  const getSide = side => {
+    const team = match[`${side}_team`];
+    const id = String(
+      match[`${side}_team_id`] ??
+      (typeof team === 'object' ? team?.id : team) ??
+      ''
+    ).trim();
+    const name = String(
+      match[`${side}_team_name`] ??
+      (typeof team === 'object' ? team?.name : team) ??
+      ''
+    ).trim();
+
+    if (!id || !name || isUnresolvedTeamName(name)) return null;
+    return { id, name };
+  };
+
+  const home = getSide('home');
+  const away = getSide('away');
+  return home && away ? { home, away } : null;
+}
+
+export function getConfirmedFinalFixtures(matches) {
+  return (matches || [])
+    .filter(match =>
+      isFinalMatch(match) &&
+      getMatchStatusCode(match) === 'SCHEDULED' &&
+      Boolean(getConfirmedFinalists(match))
+    )
+    .sort((first, second) => {
+      const firstDate = getMatchDateKey(first) || '';
+      const secondDate = getMatchDateKey(second) || '';
+      if (!firstDate && !secondDate) return 0;
+      if (!firstDate) return 1;
+      if (!secondDate) return -1;
+      const dateOrder = firstDate.localeCompare(secondDate);
+      if (dateOrder !== 0) return dateOrder;
+      return String(first.kickoff_time || '').localeCompare(
+        String(second.kickoff_time || '')
+      );
+    });
+}
+
 export function isGroupStageMatch(match) {
   const stage = getMatchStage(match);
   return stage === 'GROUP';

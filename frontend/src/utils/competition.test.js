@@ -12,6 +12,9 @@ import {
   getMatchesForStage,
   isGroupStageMatch,
   isFinalMatch,
+  isUnresolvedTeamName,
+  getConfirmedFinalists,
+  getConfirmedFinalFixtures,
   PUBLIC_CATEGORIES
 } from './competition';
 
@@ -98,6 +101,66 @@ describe('competition compatibility helpers', () => {
     expect(isGroupStageMatch({ match_stage: 'Group Stage' })).toBe(true);
     expect(isGroupStageMatch({ stage: 'QF', match_number: 22 })).toBe(false);
     expect(isGroupStageMatch({ match_number: 4 })).toBe(false);
+  });
+
+  test('rejects unresolved progression placeholders and accepts both real finalists', () => {
+    expect(isUnresolvedTeamName('Winner 26')).toBe(true);
+    expect(isUnresolvedTeamName('Loser 15')).toBe(true);
+    expect(isUnresolvedTeamName('TBD')).toBe(true);
+    expect(isUnresolvedTeamName('Avodim United')).toBe(false);
+
+    expect(getConfirmedFinalists({
+      stage: 'FINAL',
+      home_team_id: 'team-1',
+      home_team_name: 'Avodim United',
+      away_team_id: 'team-2',
+      away_team_name: 'Winner 27'
+    })).toBeNull();
+
+    expect(getConfirmedFinalists({
+      stage: 'FINAL',
+      home_team_id: 'team-1',
+      home_team_name: 'Avodim United',
+      away_team_id: 'team-2',
+      away_team_name: 'Amuzi United'
+    })).toEqual({
+      home: { id: 'team-1', name: 'Avodim United' },
+      away: { id: 'team-2', name: 'Amuzi United' }
+    });
+
+    expect(getConfirmedFinalists({
+      stage: 'FINAL',
+      home_team_id: 'team-1',
+      home_team_name: 'Avodim United',
+      away_team_id: null,
+      away_team_name: 'Winner 27'
+    })).toBeNull();
+  });
+
+  test('only lists scheduled finals with two confirmed, real finalists', () => {
+    const confirmed = {
+      id: 'confirmed',
+      stage: 'FINAL',
+      status: 'SCHEDULED',
+      match_date: '2027-01-03',
+      home_team_id: 'team-1',
+      home_team_name: 'Avodim United',
+      away_team_id: 'team-2',
+      away_team_name: 'Amuzi United'
+    };
+    const unresolved = {
+      id: 'unresolved',
+      stage: 'FINAL',
+      status: 'SCHEDULED',
+      match_date: '2027-01-03',
+      home_team_id: 'team-1',
+      home_team_name: 'Winner 26',
+      away_team_id: 'team-2',
+      away_team_name: 'Winner 27'
+    };
+
+    expect(getConfirmedFinalFixtures([unresolved, confirmed]).map(match => match.id))
+      .toEqual(['confirmed']);
   });
 
   test('uses the date-only field for fixture-day grouping', () => {

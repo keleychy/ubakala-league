@@ -241,12 +241,42 @@ test('homepage gives confirmed scheduled cup finals restrained emphasis', async 
   });
   expect(finalsNotice).toHaveTextContent('Senior Boys');
   expect(within(finalsNotice).getByRole('link', {
-    name: 'Home United vs Away United'
+    name: /Home United.*Away United/
   })).toHaveAttribute('href', '/results?matchId=final-1');
   expect(await screen.findByRole('button', {
     name: /Home United versus Away United.*Confirmed cup final/
   })).toHaveClass('home-match-card--final');
   expect(api.getMatches).toHaveBeenCalledTimes(1);
+});
+
+test('homepage shows the exact default race message for unresolved finalists', async () => {
+  api.getMatches.mockResolvedValue([{
+    id: 'final-placeholder',
+    category: 'senior_boys',
+    stage: 'FINAL',
+    status: 'SCHEDULED',
+    match_date: '2027-01-01',
+    home_team: { id: null, name: 'Winner 26' },
+    away_team: { id: null, name: 'Winner 27' }
+  }]);
+
+  render(
+    <MemoryRouter>
+      <Home />
+    </MemoryRouter>
+  );
+
+  const finalsNotice = await screen.findByRole('complementary', {
+    name: 'Road to the finals'
+  });
+  expect(finalsNotice).toHaveTextContent('ROAD TO THE FINALS');
+  expect(within(finalsNotice).getByRole('heading', {
+    name: 'The race for the title continues.'
+  })).toBeInTheDocument();
+  expect(finalsNotice).toHaveTextContent('Finalists to be confirmed.');
+  expect(finalsNotice).not.toHaveTextContent('Winner 26');
+  expect(finalsNotice).not.toHaveTextContent('Winner 27');
+  expect(finalsNotice).not.toHaveTextContent('Jan');
 });
 
 test('homepage displays the professional Christmas banner during the Christmas window', () => {
@@ -275,7 +305,7 @@ test('homepage celebrates champions only when every active category has a confir
     stage: 'FINAL',
     status: 'FINISHED',
     home_team_id: `winner-${category}`,
-    home_team: { id: `winner-${category}`, name: `Winner ${category}` },
+    home_team: { id: `winner-${category}`, name: `Champion ${category}` },
     away_team_id: `runner-${category}`,
     away_team: { id: `runner-${category}`, name: `Runner ${category}` },
     home_score: 2,
