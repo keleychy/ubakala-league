@@ -105,6 +105,41 @@ function getFinalResultEvidence(match) {
     : score;
 }
 
+function getPenaltyScore(match) {
+  const homeScore = match.home_score;
+  const awayScore = match.away_score;
+  const isValidScore = value =>
+    value !== '' &&
+    value !== null &&
+    value !== undefined &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) >= 0;
+  const hasValidTiedScore = isValidScore(homeScore) &&
+    isValidScore(awayScore) &&
+    Number(homeScore) === Number(awayScore);
+
+  if (getMatchStatusCode(match) !== 'FINISHED' || !hasValidTiedScore) {
+    return null;
+  }
+
+  const homePenalties = [
+    match.home_penalties,
+    match.penalty_home,
+    match.home_penalty_score
+  ].find(isValidScore);
+  const awayPenalties = [
+    match.away_penalties,
+    match.penalty_away,
+    match.away_penalty_score
+  ].find(isValidScore);
+
+  return homePenalties !== undefined &&
+    awayPenalties !== undefined &&
+    Number(homePenalties) !== Number(awayPenalties)
+    ? `${homePenalties}–${awayPenalties}`
+    : null;
+}
+
 function MatchList({ title, matches, emptyMessage, seasonsById }) {
   return (
     <section className="team-profile-panel" aria-label={title}>
@@ -133,6 +168,7 @@ function MatchList({ title, matches, emptyMessage, seasonsById }) {
               : getMatchStatusCode(match) === 'POSTPONED'
                 ? 'Postponed'
                 : 'Upcoming';
+            const penaltyScore = getPenaltyScore(match);
 
             return (
               <li key={match.id}>
@@ -146,7 +182,14 @@ function MatchList({ title, matches, emptyMessage, seasonsById }) {
                   )}
                   <span className="team-profile-match-meta">
                     <time>{formatMatchSchedule(match)}</time>
-                    <strong>{score}</strong>
+                    <span className="team-profile-match-score">
+                      <strong>{score}</strong>
+                      {penaltyScore && (
+                        <small className="team-profile-match-penalties">
+                          Penalties {penaltyScore}
+                        </small>
+                      )}
+                    </span>
                   </span>
                 </Link>
               </li>

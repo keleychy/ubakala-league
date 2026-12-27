@@ -158,6 +158,59 @@ test('does not show a fabricated stage when match data has no stage', async () =
   expect(document.querySelectorAll('.team-profile-match-stage')).toHaveLength(0);
 });
 
+test('shows penalty shootout scores for completed tied matches only', async () => {
+  const today = getLagosDateKey();
+  api.getMatches.mockResolvedValue([
+    {
+      id: 'penalty-result',
+      season_id: 'season-1',
+      match_date: shiftDateKey(today, -1),
+      status: 'FINISHED',
+      home_team_id: 'team-1',
+      home_team: { id: 'team-1', name: 'Avodim United' },
+      away_team_id: 'team-2',
+      away_team: { id: 'team-2', name: 'Other FC' },
+      home_score: 1,
+      away_score: 1,
+      penalty_home: 5,
+      penalty_away: 4
+    },
+    {
+      id: 'upcoming-with-penalties',
+      season_id: 'season-1',
+      match_date: shiftDateKey(today, 2),
+      status: 'SCHEDULED',
+      home_team_id: 'team-1',
+      home_team: { id: 'team-1', name: 'Avodim United' },
+      away_team_id: 'team-3',
+      away_team: { id: 'team-3', name: 'Another FC' },
+      home_score: null,
+      away_score: null,
+      home_penalties: 5,
+      away_penalties: 4
+    }
+  ]);
+
+  render(
+    <MemoryRouter initialEntries={['/teams/team-1']}>
+      <Routes>
+        <Route path="/teams/:id" element={<TeamProfile />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  const recentResults = await screen.findByRole('region', {
+    name: 'Recent results'
+  });
+  const upcomingFixtures = screen.getByRole('region', {
+    name: 'Upcoming fixtures'
+  });
+  expect(recentResults).toHaveTextContent('1–1');
+  expect(recentResults).toHaveTextContent('Penalties 5–4');
+  expect(upcomingFixtures).toHaveTextContent('Upcoming');
+  expect(upcomingFixtures).not.toHaveTextContent('Penalties');
+});
+
 test('shows the existing team image in the public profile banner', async () => {
   api.getTeams.mockResolvedValue([{
     id: 'team-1',
