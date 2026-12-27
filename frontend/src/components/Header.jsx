@@ -6,6 +6,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { getFirebaseAuth } from '../api/firebaseClient';
 import { signOutAdmin } from '../api/firebaseAuth';
 import { usePredictionsAnnouncement } from '../utils/featureAnnouncements';
+import { getHomepageFestiveState } from '../utils/homepageSeasonal';
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -13,6 +14,7 @@ export default function Header() {
   const predictionsAnnouncementActive = usePredictionsAnnouncement();
   const [username, setUsername] = useState(null);
   const [logoutError, setLogoutError] = useState('');
+  const festiveState = getHomepageFestiveState();
 
   useEffect(() => {
     try {
@@ -77,8 +79,17 @@ export default function Header() {
             className="header-title"
             onClick={closeMenu}
           >
-            <span className="header-brand-mark">
+            <span className={`header-brand-mark${festiveState ? ' header-brand-mark--festive' : ''}`}>
               <span className="header-brand-initial">U</span>
+              {festiveState && (
+                <img
+                  className="header-santa-hat"
+                  src="/images/seasonal/santa-hat.svg"
+                  alt=""
+                  aria-hidden="true"
+                  draggable="false"
+                />
+              )}
             </span>
 
             <span className="header-brand-text">

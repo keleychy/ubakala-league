@@ -1,12 +1,13 @@
 import {
   getHomepageSeasonalMessage,
+  getHomepageFestiveState,
   getScheduledFinalMatches
 } from './homepageSeasonal';
 import { getConfirmedFinalWinner } from './competition';
 
 describe('homepage seasonal messages', () => {
   test.each([
-    ['2026-12-20T12:00:00+01:00', 'Christmas greetings'],
+    ['2026-12-27T12:00:00+01:00', 'Christmas greetings'],
     ['2026-12-31T23:59:00+01:00', 'Christmas greetings'],
     ['2027-01-01T00:00:00+01:00', 'New Year message'],
     ['2027-01-15T23:59:00+01:00', 'New Year message']
@@ -15,7 +16,7 @@ describe('homepage seasonal messages', () => {
   });
 
   test.each([
-    '2026-12-19T23:59:00+01:00',
+    '2026-12-26T23:59:00+01:00',
     '2027-01-16T00:00:00+01:00'
   ])('has no festive message outside the window on %s', date => {
     expect(getHomepageSeasonalMessage(new Date(date))).toBeNull();
@@ -24,6 +25,15 @@ describe('homepage seasonal messages', () => {
   test('uses the Lagos calendar date at the UTC year boundary', () => {
     expect(getHomepageSeasonalMessage(new Date('2026-12-31T23:30:00Z')))
       .toMatchObject({ label: 'New Year message' });
+  });
+
+  test('controls the hat and seasonal decorations over the same inclusive period', () => {
+    expect(getHomepageFestiveState(new Date('2026-12-27T00:00:00+01:00')))
+      .toBe('christmas');
+    expect(getHomepageFestiveState(new Date('2027-01-15T23:59:00+01:00')))
+      .toBe('new-year');
+    expect(getHomepageFestiveState(new Date('2027-01-16T00:00:00+01:00')))
+      .toBeNull();
   });
 });
 

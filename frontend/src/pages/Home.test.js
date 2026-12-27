@@ -249,6 +249,25 @@ test('homepage gives confirmed scheduled cup finals restrained emphasis', async 
   expect(api.getMatches).toHaveBeenCalledTimes(1);
 });
 
+test('homepage displays the professional Christmas banner during the Christmas window', () => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date('2026-12-27T12:00:00+01:00'));
+
+  const { container, unmount } = render(
+    <MemoryRouter>
+      <Home />
+    </MemoryRouter>
+  );
+
+  const banner = container.querySelector('.home-seasonal-message');
+  expect(banner).toHaveClass('home-seasonal-message--christmas');
+  expect(banner).toHaveTextContent('Merry Christmas, Ubakala');
+  expect(banner.querySelectorAll('.home-festive-lights i')).toHaveLength(5);
+
+  unmount();
+  jest.useRealTimers();
+});
+
 test('homepage celebrates champions only when every active category has a confirmed final', async () => {
   const finalMatches = ['senior_boys', 'girls', 'junior_boys', 'intermediate'].map(category => ({
     id: `final-${category}`,

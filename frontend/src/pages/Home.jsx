@@ -371,9 +371,24 @@ export default function Home() {
           </p>
 
           {seasonalMessage && (
-            <div className="home-seasonal-message" aria-label={seasonalMessage.label}>
-              <span>{seasonalMessage.label}</span>
-              <p>{seasonalMessage.message}</p>
+            <div
+              className={`home-seasonal-message home-seasonal-message--${seasonalMessage.type}`}
+              aria-label={seasonalMessage.label}
+            >
+              <div className="home-festive-garland" aria-hidden="true">
+                <span className="home-festive-sprig home-festive-sprig--left" />
+                <span className="home-festive-ornament home-festive-ornament--gold" />
+                <span className="home-festive-ornament home-festive-ornament--green" />
+                <span className="home-festive-sprig home-festive-sprig--right" />
+              </div>
+              <div className="home-seasonal-message-copy">
+                <span>{seasonalMessage.label}</span>
+                <h2>{seasonalMessage.heading}</h2>
+                <p>{seasonalMessage.message}</p>
+              </div>
+              <div className="home-festive-lights" aria-hidden="true">
+                <i /><i /><i /><i /><i />
+              </div>
             </div>
           )}
 

@@ -119,16 +119,49 @@
 }
 
 .home-seasonal-message {
-  max-width: 620px;
-  margin: 17px auto 0;
-  padding: 10px 15px;
-  border-left: 2px solid var(--home-gold);
-  background: rgba(255, 255, 255, 0.055);
+  position: relative;
+  max-width: 720px;
+  min-height: 92px;
+  margin: 18px auto 0;
+  padding: 15px 82px 15px 96px;
+  overflow: hidden;
+  border: 1px solid rgba(240, 205, 125, 0.55);
+  border-radius: 4px;
+  background:
+    radial-gradient(circle at 82% 18%, rgba(240, 205, 125, 0.12), transparent 24%),
+    linear-gradient(135deg, #10271f 0%, #1b4c35 68%, #123428 100%);
   color: #f5f0e2;
   text-align: left;
+  box-shadow: 0 8px 22px rgba(5, 21, 14, 0.22);
 }
 
-.home-seasonal-message span {
+.home-seasonal-message::before,
+.home-seasonal-message::after {
+  position: absolute;
+  width: 92px;
+  height: 92px;
+  border: 1px solid rgba(240, 205, 125, 0.12);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.home-seasonal-message::before {
+  right: -48px;
+  top: -58px;
+}
+
+.home-seasonal-message::after {
+  left: -58px;
+  bottom: -68px;
+}
+
+.home-seasonal-message-copy {
+  position: relative;
+  z-index: 2;
+}
+
+.home-seasonal-message-copy > span {
   display: block;
   margin-bottom: 3px;
   color: #e6ca82;
@@ -138,10 +171,119 @@
   text-transform: uppercase;
 }
 
-.home-seasonal-message p {
+.home-seasonal-message-copy h2 {
+  margin: 0 0 4px;
+  color: #ffffff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(18px, 2.4vw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1.18;
+}
+
+.home-seasonal-message-copy p {
   margin: 0;
   font-size: 12px;
   line-height: 1.55;
+}
+
+.home-festive-garland,
+.home-festive-lights {
+  position: absolute;
+  pointer-events: none;
+}
+
+.home-festive-garland {
+  inset: 0 auto 0 0;
+  width: 82px;
+  border-right: 1px solid rgba(240, 205, 125, 0.13);
+  background:
+    radial-gradient(ellipse at 28% 28%, rgba(69, 134, 82, 0.9) 0 8%, transparent 9%),
+    radial-gradient(ellipse at 43% 39%, rgba(43, 103, 62, 0.95) 0 10%, transparent 11%),
+    radial-gradient(ellipse at 24% 58%, rgba(82, 147, 91, 0.82) 0 9%, transparent 10%);
+}
+
+.home-festive-sprig {
+  position: absolute;
+  width: 44px;
+  height: 24px;
+  border-bottom: 3px solid #5f9465;
+  border-radius: 50%;
+  transform: rotate(-28deg);
+}
+
+.home-festive-sprig::before,
+.home-festive-sprig::after {
+  position: absolute;
+  width: 13px;
+  height: 7px;
+  border-radius: 100% 0;
+  background: #77a57b;
+  content: "";
+}
+
+.home-festive-sprig::before {
+  left: 8px;
+  top: 9px;
+  transform: rotate(25deg);
+}
+
+.home-festive-sprig::after {
+  right: 5px;
+  top: 13px;
+  transform: rotate(-145deg);
+}
+
+.home-festive-sprig--left {
+  left: 12px;
+  top: 18px;
+}
+
+.home-festive-sprig--right {
+  left: 18px;
+  bottom: 12px;
+  transform: rotate(22deg);
+}
+
+.home-festive-ornament {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.25);
+}
+
+.home-festive-ornament--gold {
+  left: 51px;
+  top: 25px;
+  background: radial-gradient(circle at 35% 30%, #fff2ad 0 12%, #c6a052 35%, #8c6928 100%);
+}
+
+.home-festive-ornament--green {
+  left: 54px;
+  bottom: 22px;
+  background: radial-gradient(circle at 35% 30%, #e1efe2 0 10%, #557f5e 42%, #274c34 100%);
+}
+
+.home-festive-lights {
+  right: 17px;
+  top: 13px;
+  display: flex;
+  gap: 7px;
+}
+
+.home-festive-lights i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f1d58a;
+  box-shadow: 0 0 7px rgba(241, 213, 138, 0.8);
+}
+
+.home-festive-lights i:nth-child(even) {
+  background: #dceadb;
+  box-shadow: 0 0 7px rgba(220, 234, 219, 0.55);
 }
 
 .home-navigation {
@@ -1004,11 +1146,42 @@
   }
 
   .home-seasonal-message {
+    min-height: 98px;
     margin-top: 13px;
-    padding: 9px 11px;
+    padding: 13px 13px 13px 68px;
   }
 
-  .home-seasonal-message p {
+  .home-festive-garland {
+    width: 58px;
+  }
+
+  .home-festive-sprig--left {
+    left: 7px;
+  }
+
+  .home-festive-sprig--right {
+    left: 9px;
+  }
+
+  .home-festive-ornament--gold {
+    left: 35px;
+  }
+
+  .home-festive-ornament--green {
+    left: 38px;
+  }
+
+  .home-festive-lights {
+    right: 9px;
+    top: 8px;
+  }
+
+  .home-seasonal-message-copy h2 {
+    padding-right: 18px;
+    font-size: 18px;
+  }
+
+  .home-seasonal-message-copy p {
     font-size: 11px;
   }
 

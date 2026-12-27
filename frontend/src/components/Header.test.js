@@ -133,6 +133,40 @@ test('provides a Fixtures link in desktop and mobile navigation', () => {
   fixturesLinks.forEach(link => expect(link).toHaveAttribute('href', '/fixtures'));
 });
 
+test('shows the Santa hat overlay only during the festive Lagos date window', () => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date('2026-12-27T12:00:00+01:00'));
+  onAuthStateChanged.mockImplementation((auth, callback) => {
+    callback(null);
+    return jest.fn();
+  });
+
+  const { container, unmount } = render(
+    <MemoryRouter>
+      <Header />
+    </MemoryRouter>
+  );
+
+  expect(container.querySelector('.header-brand-mark'))
+    .toHaveClass('header-brand-mark--festive');
+  expect(container.querySelector('.header-santa-hat'))
+    .toHaveAttribute('src', '/images/seasonal/santa-hat.svg');
+
+  unmount();
+  jest.setSystemTime(new Date('2027-01-16T12:00:00+01:00'));
+  const expired = render(
+    <MemoryRouter>
+      <Header />
+    </MemoryRouter>
+  );
+  expect(expired.container.querySelector('.header-brand-mark'))
+    .not.toHaveClass('header-brand-mark--festive');
+  expect(expired.container.querySelector('.header-santa-hat')).not.toBeInTheDocument();
+
+  expired.unmount();
+  jest.useRealTimers();
+});
+
 test('shows the Predictions announcement in both menus and removes it after a week', () => {
   jest.useFakeTimers();
   jest.setSystemTime(new Date('2026-11-12T13:18:19.960+01:00'));
