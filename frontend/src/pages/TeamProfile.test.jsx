@@ -56,6 +56,7 @@ test('shows editable team information, category membership, upcoming fixtures an
       season_id: 'season-1',
       match_date: shiftDateKey(today, -2),
       status: 'FINISHED',
+      stage: 'QF',
       home_team_id: 'team-1',
       home_team: { id: 'team-1', name: 'Avodim United' },
       away_team_id: 'team-2',
@@ -68,6 +69,7 @@ test('shows editable team information, category membership, upcoming fixtures an
       season_id: 'season-1',
       match_date: shiftDateKey(today, 3),
       status: 'SCHEDULED',
+      stage: 'GROUP',
       home_team_id: 'team-2',
       home_team: { id: 'team-2', name: 'Other FC' },
       away_team_id: 'team-1',
@@ -94,10 +96,66 @@ test('shows editable team information, category membership, upcoming fixtures an
   expect(screen.getByText('Other FC vs Avodim United')).toBeInTheDocument();
   expect(screen.getByText('Avodim United vs Other FC')).toBeInTheDocument();
   expect(screen.getByText('2–1')).toBeInTheDocument();
-  expect(screen.getByRole('region', { name: 'Upcoming fixtures' }))
-    .toHaveTextContent('Senior Boys');
-  expect(screen.getByRole('region', { name: 'Recent results' }))
-    .toHaveTextContent('Senior Boys');
+  const upcomingFixtures = screen.getByRole('region', { name: 'Upcoming fixtures' });
+  const recentResults = screen.getByRole('region', { name: 'Recent results' });
+  expect(upcomingFixtures).toHaveTextContent('Senior Boys');
+  expect(upcomingFixtures.querySelector('.team-profile-match-stage'))
+    .toHaveTextContent('Group Stage');
+  expect(upcomingFixtures.querySelector('a'))
+    .toHaveAttribute('href', '/results?matchId=upcoming-match');
+  expect(recentResults).toHaveTextContent('Senior Boys');
+  expect(recentResults.querySelector('.team-profile-match-stage'))
+    .toHaveTextContent('Quarterfinals');
+  expect(recentResults.querySelector('a'))
+    .toHaveAttribute('href', '/results?matchId=recent-match');
+});
+
+test('does not show a fabricated stage when match data has no stage', async () => {
+  const today = getLagosDateKey();
+  api.getMatches.mockResolvedValue([
+    {
+      id: 'unstaged-result',
+      season_id: 'season-1',
+      match_date: shiftDateKey(today, -1),
+      status: 'FINISHED',
+      home_team_id: 'team-1',
+      home_team: { id: 'team-1', name: 'Avodim United' },
+      away_team_id: 'team-2',
+      away_team: { id: 'team-2', name: 'Other FC' },
+      home_score: 1,
+      away_score: 0
+    },
+    {
+      id: 'unstaged-fixture',
+      season_id: 'season-1',
+      match_date: shiftDateKey(today, 2),
+      status: 'SCHEDULED',
+      home_team_id: 'team-1',
+      home_team: { id: 'team-1', name: 'Avodim United' },
+      away_team_id: 'team-3',
+      away_team: { id: 'team-3', name: 'Another FC' },
+      home_score: null,
+      away_score: null
+    }
+  ]);
+
+  render(
+    <MemoryRouter initialEntries={['/teams/team-1']}>
+      <Routes>
+        <Route path="/teams/:id" element={<TeamProfile />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  const upcomingFixtures = await screen.findByRole('region', {
+    name: 'Upcoming fixtures'
+  });
+  const recentResults = screen.getByRole('region', { name: 'Recent results' });
+  expect(upcomingFixtures.querySelector('a[href="/results?matchId=unstaged-fixture"]'))
+    .not.toHaveTextContent('Group Stage');
+  expect(recentResults.querySelector('a[href="/results?matchId=unstaged-result"]'))
+    .not.toHaveTextContent('Group Stage');
+  expect(document.querySelectorAll('.team-profile-match-stage')).toHaveLength(0);
 });
 
 test('shows the existing team image in the public profile banner', async () => {
@@ -166,6 +224,9 @@ test('shows confirmed championships from completed finals and excludes unresolve
   });
   expect(achievements).toHaveTextContent('View recorded final');
   expect(achievements).toHaveTextContent('Final score: 1–1; penalties 5–4');
+  expect(screen.getByRole('region', { name: 'Recent results' })
+    .querySelector('.team-profile-match-stage'))
+    .toHaveTextContent('Final');
   expect(achievements).toHaveTextContent('Senior Boys · Senior Boys 2026');
   expect(screen.getByRole('link', { name: /View recorded final/ }))
     .toHaveAttribute('href', '/results?matchId=final-won');

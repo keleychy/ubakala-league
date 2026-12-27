@@ -7,6 +7,8 @@ import {
   getConfirmedFinalWinner,
   getLagosDateKey,
   getMatchDateKey,
+  getMatchStage,
+  getMatchStageLabel,
   getMatchStatusCode
 } from '../utils/competition';
 import { normalizeTeamProfileArchive } from '../utils/teamProfileArchive';
@@ -122,6 +124,9 @@ function MatchList({ title, matches, emptyMessage, seasonsById }) {
             const categoryLabel = rawCategory
               ? getCompetitionCategoryLabel(rawCategory)
               : null;
+            const stageLabel = getMatchStage(match)
+              ? getMatchStageLabel(match)
+              : null;
             const isCompleted = COMPLETED_STATUSES.has(getMatchStatusCode(match));
             const score = isCompleted
               ? `${match.home_score ?? '-'}–${match.away_score ?? '-'}`
@@ -132,6 +137,9 @@ function MatchList({ title, matches, emptyMessage, seasonsById }) {
             return (
               <li key={match.id}>
                 <Link to={`/results?matchId=${encodeURIComponent(match.id)}`}>
+                  {stageLabel && (
+                    <span className="team-profile-match-stage">{stageLabel}</span>
+                  )}
                   <span className="team-profile-match-teams">{home} vs {away}</span>
                   {categoryLabel && (
                     <span className="team-profile-match-category">{categoryLabel}</span>
