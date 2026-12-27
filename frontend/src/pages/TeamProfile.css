@@ -24,9 +24,9 @@
 
 .team-profile-emblem {
   display: grid;
-  width: 132px;
-  height: 132px;
-  flex: 0 0 132px;
+  width: 168px;
+  height: 168px;
+  flex: 0 0 168px;
   place-items: center;
   overflow: hidden;
   border: 3px solid #d6a83d;
@@ -324,9 +324,9 @@
   }
 
   .team-profile-emblem {
-    width: 108px;
-    height: 108px;
-    flex-basis: 108px;
+    width: 136px;
+    height: 136px;
+    flex-basis: 136px;
     border-radius: 16px;
     font-size: 24px;
   }
