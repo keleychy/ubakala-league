@@ -131,6 +131,56 @@ export function isFinalMatch(match) {
   return getMatchStage(match) === 'FINAL';
 }
 
+function getValidScore(value) {
+  if (
+    value === null ||
+    value === undefined ||
+    (typeof value === 'string' && !value.trim())
+  ) {
+    return null;
+  }
+  const score = Number(value);
+  return Number.isSafeInteger(score) && score >= 0 ? score : null;
+}
+
+export function getConfirmedFinalWinner(match) {
+  if (!match) return null;
+  const status = getMatchStatusCode(match);
+  if (!isFinalMatch(match) || !['FINISHED', 'AWARDED'].includes(status)) {
+    return null;
+  }
+
+  const teamId = side => {
+    const team = match[`${side}_team`];
+    return String(match[`${side}_team_id`] ?? team?.id ?? team ?? '');
+  };
+
+  if (status === 'AWARDED') {
+    const winnerId = String(match.awarded_winner_team_id || '');
+    if (winnerId && winnerId === teamId('home')) return 'home';
+    if (winnerId && winnerId === teamId('away')) return 'away';
+    return null;
+  }
+
+  const homeScore = getValidScore(match.home_score);
+  const awayScore = getValidScore(match.away_score);
+  if (homeScore === null || awayScore === null) return null;
+  if (homeScore > awayScore) return 'home';
+  if (awayScore > homeScore) return 'away';
+
+  const homePenalties = getValidScore(match.home_penalties ?? match.penalty_home);
+  const awayPenalties = getValidScore(match.away_penalties ?? match.penalty_away);
+  if (
+    homePenalties !== null &&
+    awayPenalties !== null &&
+    homePenalties !== awayPenalties
+  ) {
+    return homePenalties > awayPenalties ? 'home' : 'away';
+  }
+
+  return null;
+}
+
 export function isGroupStageMatch(match) {
   const stage = getMatchStage(match);
   return stage === 'GROUP';

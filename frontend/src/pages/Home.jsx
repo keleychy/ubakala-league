@@ -1,5 +1,5 @@
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { api, isAppsScriptReadApiEnabled } from '../api/api';
 import { Link, useNavigate } from 'react-router-dom';
 import './Results.css';
@@ -16,6 +16,9 @@ import {
   getMatchPeriodLabel,
   getLagosDateKey,
   getMatchDateKey,
+  getConfirmedFinalWinner,
+  getCompetitionCategoryLabel,
+  getMatchCategory,
   getMatchStageLabel,
   getMatchStatusCode,
   getMatchStatusLabel,
@@ -23,12 +26,17 @@ import {
   PUBLIC_CATEGORIES,
   shiftDateKey
 } from '../utils/competition';
+import {
+  getHomepageSeasonalMessage,
+  getScheduledFinalMatches
+} from '../utils/homepageSeasonal';
 
 export default function Home() {
   const predictionsAnnouncementActive = usePredictionsAnnouncement();
   const supportAnnouncementActive = useSupportAnnouncement();
   const [teams, setTeams] = useState([]);
   const [matches, setMatches] = useState([]);
+  const [competitionMatches, setCompetitionMatches] = useState([]);
   const [matchesLoading, setMatchesLoading] = useState(true);
   const [teamsLoading, setTeamsLoading] = useState(true);
   const [showingTomorrow, setShowingTomorrow] = useState(false);
@@ -36,6 +44,7 @@ export default function Home() {
   const [teamsLoadedOnce, setTeamsLoadedOnce] = useState(false);
   const [matchesLoadedOnce, setMatchesLoadedOnce] = useState(false);
   const [championMap, setChampionMap] = useState({});
+  const [activeSeasonIds, setActiveSeasonIds] = useState({});
   const [seasonCategoryMap, setSeasonCategoryMap] = useState({});
   const navigate = useNavigate();
   const prevMatchesRef = useRef({});
@@ -63,7 +72,7 @@ export default function Home() {
       try {
         const map = {};
 
-        await Promise.all(
+        const categoryResults = await Promise.all(
           PUBLIC_CATEGORIES.map(async ({ value: cat, label }) => {
             try {
               const seasons = await api.getSeasons(cat);
@@ -79,52 +88,27 @@ export default function Home() {
                 });
               }
 
-              const seasonId = seasons[0].id;
+              const activeSeasons = seasons.filter(season => season.active);
+              const season = activeSeasons.length === 1
+                ? activeSeasons[0]
+                : seasons[0];
+              const seasonId = season.id;
               const seasonMatches = await api.getMatches({
                 season: seasonId
               });
 
-              if (!seasonMatches || seasonMatches.length === 0) return;
-
-              const finalCandidates = seasonMatches.filter(isFinalMatch);
-
-              const finalMatch =
-                finalCandidates.find(
-                  (m) =>
-                    m.home_score !== null &&
-                    m.away_score !== null &&
-                    m.home_score !== m.away_score
-                ) ||
-                finalCandidates.find(
-                  (m) =>
-                    m.penalty_home !== null ||
-                    m.penalty_away !== null
-                ) ||
-                finalCandidates[0];
-
-              if (!finalMatch) return;
-
-              let winnerId = null;
-
-              if (
-                finalMatch.home_score !== null &&
-                finalMatch.away_score !== null &&
-                finalMatch.home_score !== finalMatch.away_score
-              ) {
-                winnerId =
-                  finalMatch.home_score > finalMatch.away_score
-                    ? finalMatch.home_team?.id || finalMatch.home_team
-                    : finalMatch.away_team?.id || finalMatch.away_team;
-              } else if (
-                finalMatch.penalty_home !== null &&
-                finalMatch.penalty_away !== null &&
-                finalMatch.penalty_home !== finalMatch.penalty_away
-              ) {
-                winnerId =
-                  finalMatch.penalty_home > finalMatch.penalty_away
-                    ? finalMatch.home_team?.id || finalMatch.home_team
-                    : finalMatch.away_team?.id || finalMatch.away_team;
-              }
+              const finalCandidates = (seasonMatches || []).filter(isFinalMatch);
+              const finalMatch = finalCandidates.length === 1
+                ? finalCandidates[0]
+                : null;
+              const winnerSide = finalMatch
+                ? getConfirmedFinalWinner(finalMatch)
+                : null;
+              const winnerId = winnerSide && (
+                finalMatch[`${winnerSide}_team_id`] ||
+                finalMatch[`${winnerSide}_team`]?.id ||
+                finalMatch[`${winnerSide}_team`]
+              );
 
               if (winnerId) {
                 const id = String(winnerId);
@@ -134,13 +118,27 @@ export default function Home() {
                   map[id].push(label);
                 }
               }
+
+              return {
+                category: cat,
+                active: activeSeasons.length === 1 &&
+                  String(activeSeasons[0].id) === String(season.id)
+                  ? String(season.id)
+                  : null
+              };
             } catch (err) {
-              // Preserve existing behaviour: ignore category failures.
+              return null;
             }
           })
         );
 
-        if (mounted) setChampionMap(map);
+        if (mounted) {
+          setChampionMap(map);
+          setActiveSeasonIds(categoryResults.reduce((seasonIds, result) => {
+            if (result?.active) seasonIds[result.category] = result.active;
+            return seasonIds;
+          }, {}));
+        }
       } catch (err) {
         // Preserve existing behaviour.
       }
@@ -172,6 +170,7 @@ export default function Home() {
 
     try {
       const data = await api.getMatches();
+      setCompetitionMatches(data || []);
 
       const today = getLagosDateKey();
       const tomorrow = shiftDateKey(today, 1);
@@ -286,6 +285,12 @@ export default function Home() {
       setMatches((prev) =>
         (prev || []).map((m) => (m.id === updated.id ? updated : m))
       );
+      setCompetitionMatches(current => {
+        const matchExists = current.some(match => match.id === updated.id);
+        return matchExists
+          ? current.map(match => match.id === updated.id ? updated : match)
+          : [...current, updated];
+      });
     }
 
     window.addEventListener('match-updated', onMatchUpdated);
@@ -311,6 +316,42 @@ export default function Home() {
     'Junior Boys': '#287d91',
     Intermediate: '#5166b3'
   };
+  const seasonChampions = useMemo(() => {
+    if (!PUBLIC_CATEGORIES.every(({ value }) => activeSeasonIds[value])) {
+      return [];
+    }
+
+    const champions = PUBLIC_CATEGORIES.map(({ value: category, label }) => {
+      const currentSeasonMatches = competitionMatches.filter(match => {
+        const seasonId = match.season_id ||
+          (typeof match.season === 'object' ? match.season?.id : match.season);
+        return String(seasonId) === activeSeasonIds[category];
+      });
+      const finalMatches = currentSeasonMatches.filter(isFinalMatch);
+      if (finalMatches.length !== 1) return null;
+
+      const finalMatch = finalMatches[0];
+      const winnerSide = getConfirmedFinalWinner(finalMatch);
+      if (!winnerSide) return null;
+
+      const championId = finalMatch[`${winnerSide}_team_id`] ||
+        finalMatch[`${winnerSide}_team`]?.id ||
+        finalMatch[`${winnerSide}_team`];
+      const championName = finalMatch[`${winnerSide}_team`]?.name ||
+        finalMatch[`${winnerSide}_team_name`] ||
+        '';
+      return championId && championName
+        ? { category, label, champion: { id: String(championId), name: championName } }
+        : null;
+    });
+
+    return champions.every(Boolean) ? champions : [];
+  }, [activeSeasonIds, competitionMatches]);
+  const seasonalMessage = getHomepageSeasonalMessage();
+  const scheduledFinals = getScheduledFinalMatches(competitionMatches);
+  const scheduledFinalIds = new Set(
+    scheduledFinals.map(match => String(match.id))
+  );
 
   return (
     <main className="home-page">
@@ -328,6 +369,13 @@ export default function Home() {
             Celebrating local talent. Bringing our communities together
             through football.
           </p>
+
+          {seasonalMessage && (
+            <div className="home-seasonal-message" aria-label={seasonalMessage.label}>
+              <span>{seasonalMessage.label}</span>
+              <p>{seasonalMessage.message}</p>
+            </div>
+          )}
 
           <nav className="home-navigation" aria-label="Main navigation">
             <Link className="home-nav-link home-nav-primary" to="/results">
@@ -407,6 +455,64 @@ export default function Home() {
             </Link>
           </div>
 
+          {seasonChampions.length === PUBLIC_CATEGORIES.length ? (
+            <aside
+              className="home-competition-progress home-competition-progress--complete"
+              aria-label="Season champions"
+            >
+              <div className="home-competition-progress-copy">
+                <p className="home-eyebrow">FINALS COMPLETE</p>
+                <h3>Congratulations to this season's champions</h3>
+                <p>Official winners recorded for every competition category.</p>
+              </div>
+              <ul className="home-competition-progress-list">
+                {seasonChampions.map(({ category, label, champion }) => (
+                  <li key={category}>
+                    <span>{label}</span>
+                    <Link to={`/teams/${encodeURIComponent(champion.id)}`}>
+                      {champion.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </aside>
+          ) : scheduledFinals.length > 0 ? (
+            <aside
+              className="home-competition-progress"
+              aria-label="Road to the finals"
+            >
+              <div className="home-competition-progress-copy">
+                <p className="home-eyebrow">ROAD TO THE FINALS</p>
+                <h3>The season's final fixtures are scheduled</h3>
+                <p>Follow the confirmed championship matches across the competition.</p>
+              </div>
+              <ul className="home-competition-progress-list">
+                {scheduledFinals.map(match => {
+                  const rawCategory = getMatchCategory(match) ||
+                    seasonCategoryMap[String(match.season_id)];
+                  const categoryLabel = rawCategory
+                    ? getCompetitionCategoryLabel(rawCategory)
+                    : match.season?.name || 'Competition final';
+                  const homeTeam = match.home_team?.name || match.home_team_name ||
+                    (typeof match.home_team === 'string' ? match.home_team : null) ||
+                    'Home team';
+                  const awayTeam = match.away_team?.name || match.away_team_name ||
+                    (typeof match.away_team === 'string' ? match.away_team : null) ||
+                    'Away team';
+
+                  return (
+                    <li key={match.id}>
+                      <span>{categoryLabel} · {formatMatchSchedule(match)}</span>
+                      <Link to={`/results?matchId=${encodeURIComponent(match.id)}`}>
+                        {homeTeam} vs {awayTeam}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </aside>
+          ) : null}
+
           {matchesLoading ? (
             <ContentSkeleton variant="matches" className="ui-skeleton-matches-layout" label="Loading homepage matches" />
           ) : matches.length > 0 ? (
@@ -463,11 +569,12 @@ export default function Home() {
                 const periodLabel = statusCode === 'LIVE'
                   ? getMatchPeriodLabel(match)
                   : null;
+                const isScheduledFinal = scheduledFinalIds.has(String(match.id));
 
                 return (
                   <article
                     key={match.id}
-                    className="home-match-card ui-card-reveal"
+                    className={`home-match-card${isScheduledFinal ? ' home-match-card--final' : ''} ui-card-reveal`}
                     style={{ '--ui-reveal-delay': `${Math.min(matchIndex, 5) * 55}ms` }}
                     onClick={() => navigate(`/results?matchId=${match.id}`)}
                     onKeyDown={(e) => {
@@ -478,13 +585,13 @@ export default function Home() {
                     }}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${homeTeam} versus ${awayTeam}.${categoryLabel ? ` ${categoryLabel} category.` : ''} View match details.`}
+                    aria-label={`${homeTeam} versus ${awayTeam}.${categoryLabel ? ` ${categoryLabel} category.` : ''}${isScheduledFinal ? ' Confirmed cup final.' : ''} View match details.`}
                   >
                     <div className="home-match-topline">
                       <span className="home-match-competition">
                         {categoryLabel || match.season?.name || ''}
                       </span>
-                      <span className="home-match-stage">
+                      <span className={`home-match-stage${isScheduledFinal ? ' home-match-stage--final' : ''}`}>
                         {getMatchStageLabel(match)}
                       </span>
                     </div>

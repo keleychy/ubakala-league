@@ -216,3 +216,74 @@ test('homepage highlights Support as new during its two-week announcement', () =
   unmount();
   jest.useRealTimers();
 });
+
+test('homepage gives confirmed scheduled cup finals restrained emphasis', async () => {
+  const today = getLagosDateKey();
+  api.getMatches.mockResolvedValue([{
+    id: 'final-1',
+    category: 'senior_boys',
+    stage: 'FINAL',
+    status: 'SCHEDULED',
+    home_team: { id: 'home', name: 'Home United' },
+    away_team: { id: 'away', name: 'Away United' },
+    match_date: shiftDateKey(today, 3),
+    kickoff_time: '15:00'
+  }]);
+
+  render(
+    <MemoryRouter>
+      <Home />
+    </MemoryRouter>
+  );
+
+  const finalsNotice = await screen.findByRole('complementary', {
+    name: 'Road to the finals'
+  });
+  expect(finalsNotice).toHaveTextContent('Senior Boys');
+  expect(within(finalsNotice).getByRole('link', {
+    name: 'Home United vs Away United'
+  })).toHaveAttribute('href', '/results?matchId=final-1');
+  expect(await screen.findByRole('button', {
+    name: /Home United versus Away United.*Confirmed cup final/
+  })).toHaveClass('home-match-card--final');
+  expect(api.getMatches).toHaveBeenCalledTimes(1);
+});
+
+test('homepage celebrates champions only when every active category has a confirmed final', async () => {
+  const finalMatches = ['senior_boys', 'girls', 'junior_boys', 'intermediate'].map(category => ({
+    id: `final-${category}`,
+    season_id: `season-${category}`,
+    stage: 'FINAL',
+    status: 'FINISHED',
+    home_team_id: `winner-${category}`,
+    home_team: { id: `winner-${category}`, name: `Winner ${category}` },
+    away_team_id: `runner-${category}`,
+    away_team: { id: `runner-${category}`, name: `Runner ${category}` },
+    home_score: 2,
+    away_score: 1
+  }));
+  api.getSeasons.mockImplementation(category => Promise.resolve([{
+    id: `season-${category}`,
+    name: `${category} 2026`,
+    active: true
+  }]));
+  api.getMatches.mockImplementation(parameters => {
+    return Promise.resolve(parameters?.season
+      ? finalMatches.filter(match => match.season_id === parameters.season)
+      : finalMatches);
+  });
+
+  render(
+    <MemoryRouter>
+      <Home />
+    </MemoryRouter>
+  );
+
+  const championsNotice = await screen.findByRole('complementary', {
+    name: 'Season champions'
+  });
+  expect(championsNotice).toHaveTextContent('Congratulations to this season\'s champions');
+  expect(within(championsNotice).getAllByRole('link')).toHaveLength(4);
+  expect(api.getSeasons).toHaveBeenCalledTimes(4);
+  expect(api.getMatches).toHaveBeenCalledTimes(5);
+});

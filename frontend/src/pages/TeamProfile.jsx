@@ -4,10 +4,10 @@ import { api } from '../api/api';
 import {
   formatMatchSchedule,
   getCompetitionCategoryLabel,
+  getConfirmedFinalWinner,
   getLagosDateKey,
   getMatchDateKey,
-  getMatchStatusCode,
-  isFinalMatch
+  getMatchStatusCode
 } from '../utils/competition';
 import { normalizeTeamProfileArchive } from '../utils/teamProfileArchive';
 import ContentSkeleton from '../components/ContentSkeleton';
@@ -33,43 +33,6 @@ function getTeamMatches(matches, teamId) {
   return matches.filter(match =>
     getTeamId(match, 'home') === teamId || getTeamId(match, 'away') === teamId
   );
-}
-
-function getConfirmedChampion(match) {
-  const status = getMatchStatusCode(match);
-  if (!isFinalMatch(match) || !['FINISHED', 'AWARDED'].includes(status)) {
-    return null;
-  }
-
-  if (status === 'AWARDED') {
-    const winnerId = String(match.awarded_winner_team_id || '');
-    if (winnerId && winnerId === getTeamId(match, 'home')) return 'home';
-    if (winnerId && winnerId === getTeamId(match, 'away')) return 'away';
-    return null;
-  }
-
-  const homeScore = Number(match.home_score);
-  const awayScore = Number(match.away_score);
-  if (
-    match.home_score === null || match.home_score === undefined || match.home_score === '' ||
-    match.away_score === null || match.away_score === undefined || match.away_score === '' ||
-    !Number.isSafeInteger(homeScore) || !Number.isSafeInteger(awayScore)
-  ) {
-    return null;
-  }
-  if (homeScore > awayScore) return 'home';
-  if (awayScore > homeScore) return 'away';
-
-  const homePenalties = Number(match.home_penalties ?? match.penalty_home);
-  const awayPenalties = Number(match.away_penalties ?? match.penalty_away);
-  if (
-    Number.isSafeInteger(homePenalties) &&
-    Number.isSafeInteger(awayPenalties) &&
-    homePenalties !== awayPenalties
-  ) {
-    return homePenalties > awayPenalties ? 'home' : 'away';
-  }
-  return null;
 }
 
 function sortByMatchDate(matches, direction) {
@@ -328,7 +291,7 @@ export default function TeamProfile() {
   const confirmedAchievements = useMemo(() => {
     if (!team || !data) return [];
     return (data.matches || []).flatMap(match => {
-      const winnerSide = getConfirmedChampion(match);
+      const winnerSide = getConfirmedFinalWinner(match);
       if (!winnerSide || getTeamId(match, winnerSide) !== team.id) return [];
 
       const seasonId = match.season_id ||
