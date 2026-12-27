@@ -100,6 +100,28 @@ test('shows editable team information, category membership, upcoming fixtures an
     .toHaveTextContent('Senior Boys');
 });
 
+test('shows the existing team image in the public profile banner', async () => {
+  api.getTeams.mockResolvedValue([{
+    id: 'team-1',
+    name: 'Avodim United',
+    logo: 'https://example.com/avodim.jpg'
+  }]);
+  api.getMatches.mockResolvedValue([]);
+
+  render(
+    <MemoryRouter initialEntries={['/teams/team-1']}>
+      <Routes>
+        <Route path="/teams/:id" element={<TeamProfile />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  expect(await screen.findByRole('heading', { name: 'Avodim United' }))
+    .toBeInTheDocument();
+  expect(document.querySelector('.team-profile-emblem img'))
+    .toHaveAttribute('src', 'https://example.com/avodim.jpg');
+});
+
 test('shows confirmed championships from completed finals and excludes unresolved finals', async () => {
   api.getMatches.mockResolvedValue([
     {

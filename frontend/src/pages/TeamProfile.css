@@ -18,28 +18,29 @@
 .team-profile-header {
   display: flex;
   align-items: center;
-  gap: 20px;
+  justify-content: flex-start;
+  gap: 24px;
 }
 
 .team-profile-emblem {
   display: grid;
-  width: 76px;
-  height: 76px;
-  flex: 0 0 76px;
+  width: 132px;
+  height: 132px;
+  flex: 0 0 132px;
   place-items: center;
   overflow: hidden;
-  border: 2px solid #d6a83d;
-  border-radius: 50%;
+  border: 3px solid #d6a83d;
+  border-radius: 20px;
   color: #173b70;
   background: #fff8e6;
-  font-size: 22px;
+  font-size: 30px;
   font-weight: 850;
 }
 
 .team-profile-emblem img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .team-profile-panel {
@@ -309,15 +310,25 @@
   }
 
   .team-profile-header {
-    align-items: flex-start;
+    align-items: center;
+    flex-direction: row;
     gap: 14px;
   }
 
+  .team-profile-header .league-page-header__copy {
+    flex: 1 1 0;
+  }
+
+  .team-profile-header .league-page-title {
+    overflow-wrap: anywhere;
+  }
+
   .team-profile-emblem {
-    width: 58px;
-    height: 58px;
-    flex-basis: 58px;
-    font-size: 18px;
+    width: 108px;
+    height: 108px;
+    flex-basis: 108px;
+    border-radius: 16px;
+    font-size: 24px;
   }
 
   .team-profile-match-grid {
