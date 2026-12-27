@@ -150,7 +150,7 @@ test('shows the Santa hat overlay only during the festive Lagos date window', ()
   expect(container.querySelector('.header-brand-mark'))
     .toHaveClass('header-brand-mark--festive');
   expect(container.querySelector('.header-santa-hat'))
-    .toHaveAttribute('src', '/images/seasonal/santa-hat.svg');
+    .toHaveAttribute('src', '/images/seasonal/Photorealistic%20Santa%20Hat%20PNG.png');
 
   unmount();
   jest.setSystemTime(new Date('2027-01-16T12:00:00+01:00'));

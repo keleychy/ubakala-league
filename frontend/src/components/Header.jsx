@@ -84,7 +84,7 @@ export default function Header() {
               {festiveState && (
                 <img
                   className="header-santa-hat"
-                  src="/images/seasonal/santa-hat.svg"
+                  src="/images/seasonal/Photorealistic%20Santa%20Hat%20PNG.png"
                   alt=""
                   aria-hidden="true"
                   draggable="false"

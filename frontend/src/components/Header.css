@@ -93,15 +93,15 @@
 .site-header .header-santa-hat {
   position: absolute;
   z-index: 3;
-  top: -29px;
-  left: -9px;
-  width: 52px;
+  top: -34px;
+  left: -5px;
+  width: 76px;
   height: auto;
   max-width: none;
+  object-fit: contain;
   pointer-events: none;
-  transform: rotate(-8deg);
-  transform-origin: 45% 82%;
-  filter: drop-shadow(0 5px 4px rgba(7, 19, 28, 0.28));
+  transform: rotate(-5deg);
+  transform-origin: 38% 82%;
 }
 
 .site-header .header-brand-initial {
@@ -515,9 +515,9 @@
   }
 
   .site-header .header-santa-hat {
-    top: -24px;
-    left: -8px;
-    width: 44px;
+    top: -27px;
+    left: -5px;
+    width: 58px;
   }
 
   .site-header .header-brand-initial {
@@ -556,9 +556,9 @@
   }
 
   .site-header .header-santa-hat {
-    top: -21px;
-    left: -7px;
-    width: 39px;
+    top: -25px;
+    left: -4px;
+    width: 52px;
   }
 }
 
