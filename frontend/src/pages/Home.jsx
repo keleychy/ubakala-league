@@ -18,7 +18,6 @@ import {
   getLagosDateKey,
   getMatchDateKey,
   getConfirmedFinalWinner,
-  getMatchCategory,
   getConfirmedFinalFixtures,
   getHomepageCompetitionProgress,
   getMatchStageLabel,

@@ -238,7 +238,6 @@ export default function CompetitionProgressCarousel({ progress, teams = [] }) {
         <section
             ref={carouselRef}
             className="home-progress-carousel"
-            role="region"
             aria-label="Competition progress"
             aria-roledescription="carousel"
             onMouseEnter={() => setIsHovered(true)}
