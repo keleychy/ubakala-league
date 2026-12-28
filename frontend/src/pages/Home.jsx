@@ -1,10 +1,11 @@
 
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { api, isAppsScriptReadApiEnabled } from '../api/api';
 import { Link, useNavigate } from 'react-router-dom';
 import './Results.css';
 import './Home.css';
 import ContentSkeleton from '../components/ContentSkeleton';
+import CompetitionProgressCarousel from '../components/CompetitionProgressCarousel';
 import usePolling from '../utils/usePolling';
 import {
   usePredictionsAnnouncement,
@@ -17,10 +18,9 @@ import {
   getLagosDateKey,
   getMatchDateKey,
   getConfirmedFinalWinner,
-  getCompetitionCategoryLabel,
   getMatchCategory,
   getConfirmedFinalFixtures,
-  getConfirmedFinalists,
+  getHomepageCompetitionProgress,
   getMatchStageLabel,
   getMatchStatusCode,
   getMatchStatusLabel,
@@ -317,38 +317,11 @@ export default function Home() {
     'Junior Boys': '#287d91',
     Intermediate: '#5166b3'
   };
-  const seasonChampions = useMemo(() => {
-    if (!PUBLIC_CATEGORIES.every(({ value }) => activeSeasonIds[value])) {
-      return [];
-    }
-
-    const champions = PUBLIC_CATEGORIES.map(({ value: category, label }) => {
-      const currentSeasonMatches = competitionMatches.filter(match => {
-        const seasonId = match.season_id ||
-          (typeof match.season === 'object' ? match.season?.id : match.season);
-        return String(seasonId) === activeSeasonIds[category];
-      });
-      const finalMatches = currentSeasonMatches.filter(isFinalMatch);
-      if (finalMatches.length !== 1) return null;
-
-      const finalMatch = finalMatches[0];
-      const winnerSide = getConfirmedFinalWinner(finalMatch);
-      if (!winnerSide) return null;
-
-      const championId = finalMatch[`${winnerSide}_team_id`] ||
-        finalMatch[`${winnerSide}_team`]?.id ||
-        finalMatch[`${winnerSide}_team`];
-      const championName = finalMatch[`${winnerSide}_team`]?.name ||
-        finalMatch[`${winnerSide}_team_name`] ||
-        '';
-      return championId && championName
-        ? { category, label, champion: { id: String(championId), name: championName } }
-        : null;
-    });
-
-    return champions.every(Boolean) ? champions : [];
-  }, [activeSeasonIds, competitionMatches]);
   const seasonalMessage = getHomepageSeasonalMessage();
+  const competitionProgress = getHomepageCompetitionProgress(
+    competitionMatches,
+    activeSeasonIds
+  );
   const confirmedFinals = getConfirmedFinalFixtures(competitionMatches);
   const scheduledFinalIds = new Set(
     confirmedFinals.map(match => String(match.id))
@@ -471,87 +444,7 @@ export default function Home() {
             </Link>
           </div>
 
-          {seasonChampions.length === PUBLIC_CATEGORIES.length ? (
-            <aside
-              className="home-competition-progress home-competition-progress--complete"
-              aria-label="Season champions"
-            >
-              <div className="home-competition-progress-copy">
-                <p className="home-eyebrow">FINALS COMPLETE</p>
-                <h3>Congratulations to this season's champions</h3>
-                <p>Official winners recorded for every competition category.</p>
-              </div>
-              <ul className="home-competition-progress-list">
-                {seasonChampions.map(({ category, label, champion }) => (
-                  <li key={category}>
-                    <span>{label}</span>
-                    <Link to={`/teams/${encodeURIComponent(champion.id)}`}>
-                      {champion.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </aside>
-          ) : confirmedFinals.length > 0 ? (
-            <aside
-              className="home-competition-progress home-competition-progress--confirmed"
-              aria-label="Road to the finals"
-            >
-              <div className="home-championship-emblem" aria-hidden="true">
-                <svg viewBox="0 0 64 64">
-                  <path d="M20 8h24v7h10v8c0 10-7 18-17 20v7h9v6H18v-6h9v-7c-10-2-17-10-17-20v-8h10V8zm-2 21h5c1 7 4 12 9 15-8-1-12-7-14-15zm28 0h-5c-1 7-4 12-9 15 8-1 12-7 14-15z" />
-                </svg>
-              </div>
-              <div className="home-competition-progress-copy">
-                <p className="home-eyebrow">ROAD TO THE FINALS</p>
-                <h3>Championship match confirmed</h3>
-                <p>Confirmed finalists and official fixture details.</p>
-              </div>
-              <ul className="home-confirmed-final-list">
-                {confirmedFinals.map(match => {
-                  const finalists = getConfirmedFinalists(match);
-                  const rawCategory = getMatchCategory(match) ||
-                    seasonCategoryMap[String(match.season_id)];
-                  const categoryLabel = rawCategory
-                    ? getCompetitionCategoryLabel(rawCategory)
-                    : match.season?.name || 'Competition final';
-                  const validSchedule = getMatchDateKey(match)
-                    ? formatMatchSchedule(match)
-                    : null;
-
-                  return (
-                    <li key={match.id}>
-                      <span>{categoryLabel}</span>
-                      <Link to={`/results?matchId=${encodeURIComponent(match.id)}`}>
-                        <span>{finalists.home.name}</span>
-                        <strong>VS</strong>
-                        <span>{finalists.away.name}</span>
-                      </Link>
-                      {validSchedule && (
-                        <time>{validSchedule}</time>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </aside>
-          ) : (
-            <aside
-              className="home-competition-progress home-competition-progress--awaiting"
-              aria-label="Road to the finals"
-            >
-              <div className="home-championship-emblem" aria-hidden="true">
-                <svg viewBox="0 0 64 64">
-                  <path d="M20 8h24v7h10v8c0 10-7 18-17 20v7h9v6H18v-6h9v-7c-10-2-17-10-17-20v-8h10V8zm-2 21h5c1 7 4 12 9 15-8-1-12-7-14-15zm28 0h-5c-1 7-4 12-9 15 8-1 12-7 14-15z" />
-                </svg>
-              </div>
-              <div className="home-competition-progress-copy">
-                <p className="home-eyebrow">ROAD TO THE FINALS</p>
-                <h3>The race for the title continues.</h3>
-                <p className="home-finalists-awaiting"><em>Finalists to be confirmed.</em></p>
-              </div>
-            </aside>
-          )}
+          <CompetitionProgressCarousel progress={competitionProgress} teams={teams} />
 
           {matchesLoading ? (
             <ContentSkeleton variant="matches" className="ui-skeleton-matches-layout" label="Loading homepage matches" />

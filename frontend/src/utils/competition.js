@@ -156,7 +156,14 @@ export function getConfirmedFinalWinner(match) {
   };
 
   if (status === 'AWARDED') {
-    const winnerId = String(match.awarded_winner_team_id || '');
+    const awardedWinner = match.awarded_winner_team_id ??
+      match.awarded_to_id ??
+      match.awarded_to;
+    const winnerId = String(
+      typeof awardedWinner === 'object'
+        ? awardedWinner?.id ?? ''
+        : awardedWinner ?? ''
+    );
     if (winnerId && winnerId === teamId('home')) return 'home';
     if (winnerId && winnerId === teamId('away')) return 'away';
     return null;
@@ -237,6 +244,59 @@ export function getConfirmedFinalFixtures(matches) {
         String(second.kickoff_time || '')
       );
     });
+}
+
+export const HOMEPAGE_CATEGORY_ORDER = [
+  'junior_boys',
+  'girls',
+  'intermediate',
+  'senior_boys'
+];
+
+export function getHomepageCompetitionProgress(matches, activeSeasonIds) {
+  return HOMEPAGE_CATEGORY_ORDER.map(category => {
+    const categoryInfo = PUBLIC_CATEGORIES.find(item => item.value === category);
+    const seasonId = activeSeasonIds?.[category];
+    const roadToFinals = {
+      category,
+      label: categoryInfo.label,
+      state: 'ROAD_TO_FINALS',
+      match: null
+    };
+    if (!seasonId) return roadToFinals;
+
+    const finalMatches = (matches || []).filter(match => {
+      const matchSeasonId = match.season_id ||
+        (typeof match.season === 'object' ? match.season?.id : match.season);
+      return String(matchSeasonId) === String(seasonId) && isFinalMatch(match);
+    });
+    if (finalMatches.length !== 1) return roadToFinals;
+
+    const match = finalMatches[0];
+    const finalists = getConfirmedFinalists(match);
+    if (!finalists) return roadToFinals;
+
+    const winnerSide = getConfirmedFinalWinner(match);
+    if (!winnerSide) {
+      return {
+        ...roadToFinals,
+        state: 'GRAND_FINAL',
+        match,
+        finalists,
+        resultPending: ['FINISHED', 'AWARDED'].includes(getMatchStatusCode(match))
+      };
+    }
+
+    const runnerUpSide = winnerSide === 'home' ? 'away' : 'home';
+    return {
+      ...roadToFinals,
+      state: 'CHAMPIONS',
+      match,
+      finalists,
+      champion: finalists[winnerSide],
+      runnerUp: finalists[runnerUpSide]
+    };
+  });
 }
 
 export function isGroupStageMatch(match) {

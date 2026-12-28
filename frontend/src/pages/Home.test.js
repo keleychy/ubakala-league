@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { api, isAppsScriptReadApiEnabled } from '../api/api';
 import Home from './Home';
@@ -219,8 +219,14 @@ test('homepage highlights Support as new during its two-week announcement', () =
 
 test('homepage gives confirmed scheduled cup finals restrained emphasis', async () => {
   const today = getLagosDateKey();
+  api.getSeasons.mockImplementation(category => Promise.resolve([{
+    id: `season-${category}`,
+    name: `${category} 2026`,
+    active: true
+  }]));
   api.getMatches.mockResolvedValue([{
     id: 'final-1',
+    season_id: 'season-senior_boys',
     category: 'senior_boys',
     stage: 'FINAL',
     status: 'SCHEDULED',
@@ -236,22 +242,80 @@ test('homepage gives confirmed scheduled cup finals restrained emphasis', async 
     </MemoryRouter>
   );
 
-  const finalsNotice = await screen.findByRole('complementary', {
-    name: 'Road to the finals'
+  const finalsNotice = await screen.findByRole('region', {
+    name: 'Competition progress'
   });
+  fireEvent.click(await screen.findByRole('button', { name: 'Show Senior Boys' }));
   expect(finalsNotice).toHaveTextContent('Senior Boys');
-  expect(within(finalsNotice).getByRole('link', {
-    name: /Home United.*Away United/
-  })).toHaveAttribute('href', '/results?matchId=final-1');
+  expect(within(finalsNotice).getByRole('link', { name: 'Home United' }))
+    .toHaveAttribute('href', '/teams/home');
+  expect(within(finalsNotice).getByRole('link', { name: 'Away United' }))
+    .toHaveAttribute('href', '/teams/away');
+  expect(within(finalsNotice).getByRole('link', { name: /Match details/ }))
+    .toHaveAttribute('href', '/results?matchId=final-1');
   expect(await screen.findByRole('button', {
     name: /Home United versus Away United.*Confirmed cup final/
   })).toHaveClass('home-match-card--final');
-  expect(api.getMatches).toHaveBeenCalledTimes(1);
+  expect(api.getMatches).toHaveBeenCalledTimes(5);
+});
+
+test('homepage shows the official champion when a final is completed', async () => {
+  const completedFinal = {
+    id: 'final-senior',
+    season_id: 'season-senior_boys',
+    stage: 'FINAL',
+    status: 'FINISHED',
+    home_team_id: 'team-champion',
+    home_team: { id: 'team-champion', name: 'Avodim United' },
+    away_team_id: 'team-runner-up',
+    away_team: { id: 'team-runner-up', name: 'Amuzi United' },
+    home_score: 2,
+    away_score: 1
+  };
+  api.getSeasons.mockImplementation(category => Promise.resolve([{
+    id: `season-${category}`,
+    name: `${category} 2026`,
+    active: true
+  }]));
+  api.getMatches.mockImplementation(parameters => Promise.resolve(
+    !parameters?.season || parameters.season === completedFinal.season_id
+      ? [completedFinal]
+      : []
+  ));
+
+  const { unmount } = render(
+    <MemoryRouter>
+      <Home />
+    </MemoryRouter>
+  );
+
+  const finalsNotice = await screen.findByRole('region', {
+    name: 'Competition progress'
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Show Senior Boys' }));
+  await within(finalsNotice).findByText('CHAMPIONS');
+  expect(finalsNotice).toHaveTextContent('Avodim United');
+  expect(finalsNotice).toHaveTextContent('Amuzi United');
+  expect(finalsNotice).toHaveTextContent('2 - 1');
+
+  unmount();
+  render(
+    <MemoryRouter>
+      <Home />
+    </MemoryRouter>
+  );
+  const reloadedCarousel = await screen.findByRole('region', {
+    name: 'Competition progress'
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Show Senior Boys' }));
+  expect(await within(reloadedCarousel).findByText('CHAMPIONS')).toBeInTheDocument();
+  expect(reloadedCarousel).toHaveTextContent('Avodim United');
 });
 
 test('homepage shows the exact default race message for unresolved finalists', async () => {
   api.getMatches.mockResolvedValue([{
     id: 'final-placeholder',
+    season_id: 'season-senior_boys',
     category: 'senior_boys',
     stage: 'FINAL',
     status: 'SCHEDULED',
@@ -259,6 +323,11 @@ test('homepage shows the exact default race message for unresolved finalists', a
     home_team: { id: null, name: 'Winner 26' },
     away_team: { id: null, name: 'Winner 27' }
   }]);
+  api.getSeasons.mockImplementation(category => Promise.resolve([{
+    id: `season-${category}`,
+    name: `${category} 2026`,
+    active: true
+  }]));
 
   render(
     <MemoryRouter>
@@ -266,17 +335,65 @@ test('homepage shows the exact default race message for unresolved finalists', a
     </MemoryRouter>
   );
 
-  const finalsNotice = await screen.findByRole('complementary', {
-    name: 'Road to the finals'
+  const finalsNotice = await screen.findByRole('region', {
+    name: 'Competition progress'
   });
+  fireEvent.click(await screen.findByRole('button', { name: 'Show Senior Boys' }));
   expect(finalsNotice).toHaveTextContent('ROAD TO THE FINALS');
   expect(within(finalsNotice).getByRole('heading', {
-    name: 'The race for the title continues.'
+    name: 'Senior Boys'
   })).toBeInTheDocument();
+  expect(finalsNotice).toHaveTextContent('The race for the title continues.');
   expect(finalsNotice).toHaveTextContent('Finalists to be confirmed.');
   expect(finalsNotice).not.toHaveTextContent('Winner 26');
   expect(finalsNotice).not.toHaveTextContent('Winner 27');
   expect(finalsNotice).not.toHaveTextContent('Jan');
+});
+
+test('homepage updates only the relevant category when official finalist data changes', async () => {
+  const unresolvedFinal = {
+    id: 'final-senior',
+    season_id: 'season-senior_boys',
+    category: 'senior_boys',
+    stage: 'FINAL',
+    status: 'SCHEDULED',
+    home_team_id: 'team-home',
+    home_team: { id: 'team-home', name: 'Home United' },
+    away_team_id: null,
+    away_team: { id: null, name: 'Winner 27' }
+  };
+  api.getSeasons.mockImplementation(category => Promise.resolve([{
+    id: `season-${category}`,
+    name: `${category} 2026`,
+    active: true
+  }]));
+  api.getMatches.mockResolvedValue([unresolvedFinal]);
+
+  render(
+    <MemoryRouter>
+      <Home />
+    </MemoryRouter>
+  );
+
+  const carousel = await screen.findByRole('region', {
+    name: 'Competition progress'
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Show Senior Boys' }));
+  expect(carousel).toHaveTextContent('Finalists to be confirmed.');
+
+  const confirmedFinal = {
+    ...unresolvedFinal,
+    away_team_id: 'team-away',
+    away_team: { id: 'team-away', name: 'Away United' }
+  };
+  act(() => {
+    window.dispatchEvent(new CustomEvent('match-updated', { detail: confirmedFinal }));
+  });
+
+  expect(await within(carousel).findByText('THE GRAND FINAL')).toBeInTheDocument();
+  expect(carousel).toHaveTextContent('Home United');
+  expect(carousel).toHaveTextContent('Away United');
+  expect(api.getMatches).toHaveBeenCalledTimes(5);
 });
 
 test('homepage displays the professional Christmas banner during the Christmas window', () => {
@@ -298,7 +415,7 @@ test('homepage displays the professional Christmas banner during the Christmas w
   jest.useRealTimers();
 });
 
-test('homepage celebrates champions only when every active category has a confirmed final', async () => {
+test('homepage shows each category as a separate carousel slide after all finals', async () => {
   const finalMatches = ['senior_boys', 'girls', 'junior_boys', 'intermediate'].map(category => ({
     id: `final-${category}`,
     season_id: `season-${category}`,
@@ -328,11 +445,16 @@ test('homepage celebrates champions only when every active category has a confir
     </MemoryRouter>
   );
 
-  const championsNotice = await screen.findByRole('complementary', {
-    name: 'Season champions'
+  const championsNotice = await screen.findByRole('region', {
+    name: 'Competition progress'
   });
-  expect(championsNotice).toHaveTextContent('Congratulations to this season\'s champions');
-  expect(within(championsNotice).getAllByRole('link')).toHaveLength(4);
+  await within(championsNotice).findByText('CHAMPIONS');
+  expect(championsNotice).toHaveTextContent('CHAMPIONS');
+  expect(championsNotice).toHaveTextContent('Champion junior_boys');
+  expect(within(championsNotice).getAllByRole('button', {
+    name: /^Show /
+  })).toHaveLength(4);
+  expect(screen.getAllByRole('region', { name: 'Competition progress' })).toHaveLength(1);
   expect(api.getSeasons).toHaveBeenCalledTimes(4);
   expect(api.getMatches).toHaveBeenCalledTimes(5);
 });
