@@ -117,6 +117,13 @@ export default function MatchDetail({ matchId: suppliedMatchId }) {
     const awayPenalty = match.away_penalties ?? match.penalty_away;
     const hasPenalties = isValidScore(homePenalty) && isValidScore(awayPenalty);
     const hasScores = isValidScore(match.home_score) && isValidScore(match.away_score);
+    const seasonName = match.season?.name || match.season_name || '';
+    const matchNumber = match.match_number ?? match.matchday;
+    const awardedWinnerId = match.awarded_winner_team_id ?? match.awarded_to_id ??
+        (typeof match.awarded_to === 'object' ? match.awarded_to?.id : match.awarded_to);
+    const isAwarded = status === 'AWARDED';
+    const isVoid = status === 'VOID' || match.void === true;
+    const isCancelled = status === 'CANCELLED';
 
     return (
         <main className="match-detail-page">
@@ -128,6 +135,12 @@ export default function MatchDetail({ matchId: suppliedMatchId }) {
                     <span className="match-detail-status">
                         {getMatchStatusLabel(match)}{period ? ` · ${period}` : ''}
                     </span>
+                    {(seasonName || matchNumber) && (
+                        <div className="match-detail-meta">
+                            {seasonName && <span>{seasonName}</span>}
+                            {matchNumber && <span>{match.match_number ? `Match ${matchNumber}` : `Matchday ${matchNumber}`}</span>}
+                        </div>
+                    )}
                 </header>
 
                 <div className="match-detail-teams">
@@ -136,7 +149,9 @@ export default function MatchDetail({ matchId: suppliedMatchId }) {
                             {homeLogo ? <img src={homeLogo} alt="" /> : home.name.slice(0, 2).toUpperCase()
                             }
                         </div>
-                        <strong>{home.name}</strong>
+                        {home.id ? (
+                            <Link to={`/teams/${encodeURIComponent(home.id)}`}>{home.name}</Link>
+                        ) : <strong>{home.name}</strong>}
                     </div>
 
                     <div className="match-detail-score" aria-label="Match score">
@@ -157,7 +172,9 @@ export default function MatchDetail({ matchId: suppliedMatchId }) {
                             {awayLogo ? <img src={awayLogo} alt="" /> : away.name.slice(0, 2).toUpperCase()
                             }
                         </div>
-                        <strong>{away.name}</strong>
+                        {away.id ? (
+                            <Link to={`/teams/${encodeURIComponent(away.id)}`}>{away.name}</Link>
+                        ) : <strong>{away.name}</strong>}
                     </div>
                 </div>
 
@@ -170,7 +187,34 @@ export default function MatchDetail({ matchId: suppliedMatchId }) {
                         <dt>Venue</dt>
                         <dd>{match.venue || match.location || 'Venue to be confirmed'}</dd>
                     </div>
+                    <div>
+                        <dt>Match status</dt>
+                        <dd>{getMatchStatusLabel(match)}{period ? ` · ${period}` : ''}</dd>
+                    </div>
+                    <div>
+                        <dt>Match ID</dt>
+                        <dd>{match.id}</dd>
+                    </div>
                 </dl>
+                {(isAwarded || isVoid || isCancelled) && (
+                    <div className="match-detail-notice" role="status">
+                        {isAwarded && (
+                            <p>
+                                <strong>Match awarded.</strong>
+                                {match.award_reason || match.awarded_reason
+                                    ? ` ${match.award_reason || match.awarded_reason}`
+                                    : ''}
+                                {awardedWinnerId && String(awardedWinnerId) === String(home.id)
+                                    ? ` Awarded to: ${home.name}.`
+                                    : awardedWinnerId && String(awardedWinnerId) === String(away.id)
+                                        ? ` Awarded to: ${away.name}.`
+                                        : ''}
+                            </p>
+                        )}
+                        {isVoid && <p><strong>Fixture declared void.</strong></p>}
+                        {isCancelled && <p><strong>Fixture cancelled.</strong></p>}
+                    </div>
+                )}
             </section>
         </main>
     );

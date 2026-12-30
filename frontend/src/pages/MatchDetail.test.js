@@ -56,6 +56,11 @@ test('renders the exact scheduled match by direct match ID', async () => {
     expect(screen.queryByText('Other A')).not.toBeInTheDocument();
     expect(screen.getByText('Ubakala Mini Stadium')).toBeInTheDocument();
     expect(screen.getByText('Junior Boys')).toBeInTheDocument();
+    expect(screen.getByText('Junior Boys 2027')).toBeInTheDocument();
+    expect(screen.getAllByText('Scheduled').length).toBeGreaterThan(0);
+    expect(screen.getByText('junior-final')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Umuosu' })).toHaveAttribute('href', '/teams/umuosu');
+    expect(screen.getByRole('link', { name: 'Eziama' })).toHaveAttribute('href', '/teams/eziama');
 });
 
 test('renders the exact completed result and penalty score', async () => {
@@ -79,7 +84,7 @@ test('renders the exact completed result and penalty score', async () => {
     expect(await screen.findByText('Girls Home')).toBeInTheDocument();
     expect(screen.getByText('Girls Away')).toBeInTheDocument();
     expect(screen.getByText('Penalties 7 - 6')).toBeInTheDocument();
-    expect(screen.getByText('Full Time')).toBeInTheDocument();
+    expect(screen.getAllByText('Full Time').length).toBeGreaterThan(0);
     expect(screen.getByText('Unity Field')).toBeInTheDocument();
 });
 
