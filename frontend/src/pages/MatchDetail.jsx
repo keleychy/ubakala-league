@@ -124,6 +124,22 @@ export default function MatchDetail({ matchId: suppliedMatchId }) {
     const isAwarded = status === 'AWARDED';
     const isVoid = status === 'VOID' || match.void === true;
     const isCancelled = status === 'CANCELLED';
+    const homeYellowCards = isValidScore(match.home_yellow_cards)
+        ? Number(match.home_yellow_cards)
+        : null;
+    const awayYellowCards = isValidScore(match.away_yellow_cards)
+        ? Number(match.away_yellow_cards)
+        : null;
+    const homeRedCards = isValidScore(match.home_red_cards)
+        ? Number(match.home_red_cards)
+        : null;
+    const awayRedCards = isValidScore(match.away_red_cards)
+        ? Number(match.away_red_cards)
+        : null;
+    const showYellowCards = homeYellowCards !== null && awayYellowCards !== null &&
+        (homeYellowCards > 0 || awayYellowCards > 0);
+    const showRedCards = homeRedCards !== null && awayRedCards !== null &&
+        (homeRedCards > 0 || awayRedCards > 0);
 
     return (
         <main className="match-detail-page">
@@ -177,6 +193,49 @@ export default function MatchDetail({ matchId: suppliedMatchId }) {
                         ) : <strong>{away.name}</strong>}
                     </div>
                 </div>
+
+                {(showYellowCards || showRedCards) && (
+                    <div className="match-detail-discipline" aria-label="Match discipline">
+                        {showYellowCards && (
+                            <div
+                                className="match-detail-discipline-kind"
+                                role="group"
+                                aria-label={`Yellow cards: ${home.name} ${homeYellowCards}, ${away.name} ${awayYellowCards}`}
+                            >
+                                <span className="match-detail-discipline-label">Yellow cards</span>
+                                <span>
+                                    <span className="match-detail-discipline-team">Home</span>
+                                    <span className="match-detail-yellow-card" role="img" aria-label="Yellow card" />
+                                    {homeYellowCards}
+                                </span>
+                                <span>
+                                    <span className="match-detail-discipline-team">Away</span>
+                                    <span className="match-detail-yellow-card" role="img" aria-label="Yellow card" />
+                                    {awayYellowCards}
+                                </span>
+                            </div>
+                        )}
+                        {showRedCards && (
+                            <div
+                                className="match-detail-discipline-kind"
+                                role="group"
+                                aria-label={`Red cards: ${home.name} ${homeRedCards}, ${away.name} ${awayRedCards}`}
+                            >
+                                <span className="match-detail-discipline-label">Red cards</span>
+                                <span>
+                                    <span className="match-detail-discipline-team">Home</span>
+                                    <span className="match-detail-red-card" role="img" aria-label="Red card" />
+                                    {homeRedCards}
+                                </span>
+                                <span>
+                                    <span className="match-detail-discipline-team">Away</span>
+                                    <span className="match-detail-red-card" role="img" aria-label="Red card" />
+                                    {awayRedCards}
+                                </span>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 <dl className="match-detail-facts">
                     <div>

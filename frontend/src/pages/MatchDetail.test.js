@@ -76,6 +76,10 @@ test('renders the exact completed result and penalty score', async () => {
         away_score: 0,
         home_penalties: 7,
         away_penalties: 6,
+        home_yellow_cards: 2,
+        away_yellow_cards: 1,
+        home_red_cards: 1,
+        away_red_cards: 0,
         venue: 'Unity Field'
     }]);
 
@@ -86,6 +90,8 @@ test('renders the exact completed result and penalty score', async () => {
     expect(screen.getByText('Penalties 7 - 6')).toBeInTheDocument();
     expect(screen.getAllByText('Full Time').length).toBeGreaterThan(0);
     expect(screen.getByText('Unity Field')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /Yellow cards: Girls Home 2, Girls Away 1/ })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /Red cards: Girls Home 1, Girls Away 0/ })).toBeInTheDocument();
 });
 
 test('shows a graceful invalid-match state', async () => {
