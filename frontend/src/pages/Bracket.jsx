@@ -1,6 +1,5 @@
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api/api';
 import ContentSkeleton from '../components/ContentSkeleton';
 import './Bracket.css';
@@ -374,13 +373,13 @@ export default function Bracket() {
     const stageMatches = stage => getMatchesForStage(matches, stage);
 
     const renderBox = (m) => (
-        <Link
+        <a
+            key={m.id}
             className="br-match-link"
-            to={`/matches/${encodeURIComponent(m.id)}`}
+            href={`/matches/${encodeURIComponent(m.id)}`}
             aria-label={`View ${renderBracketTeam(m.home_team, m)} versus ${renderBracketTeam(m.away_team, m)} match details`}
         >
             <div
-                key={m.id}
                 className="br-match"
                 ref={(el) => {
                     boxRefs.current[m.id] = el;
@@ -432,7 +431,7 @@ export default function Bracket() {
                     )}
                 </div>
             </div>
-        </Link>
+        </a>
     );
 
     const qf = stageMatches('QF');
