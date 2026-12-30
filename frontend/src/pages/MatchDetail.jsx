@@ -137,18 +137,22 @@ export default function MatchDetail({ matchId: suppliedMatchId }) {
         ? Number(match.away_red_cards)
         : null;
     const showYellowCards = homeYellowCards !== null && awayYellowCards !== null &&
-        (homeYellowCards > 0 || awayYellowCards > 0);
+        !isVoid && !isCancelled;
     const showRedCards = homeRedCards !== null && awayRedCards !== null &&
-        (homeRedCards > 0 || awayRedCards > 0);
+        !isVoid && !isCancelled;
+    const originalHomeScore = match.official_home_score ?? match.original_home_score;
+    const originalAwayScore = match.official_away_score ?? match.original_away_score;
+    const showOriginalScore = isAwarded &&
+        isValidScore(originalHomeScore) && isValidScore(originalAwayScore);
 
     return (
         <main className="match-detail-page">
             <section className="match-detail-card" aria-labelledby="match-detail-title">
-                <button className="match-detail-back" type="button" onClick={() => navigate(-1)}>← Back</button>
+                <button className="match-detail-back" type="button" onClick={() => navigate(-1)}>← Back to previous listing</button>
                 <header className="match-detail-header">
                     <p>{category ? getCompetitionCategoryLabel(category) : 'Competition match'}</p>
                     <h1 id="match-detail-title">{getMatchStageLabel(match)}</h1>
-                    <span className="match-detail-status">
+                    <span className={`match-detail-status match-detail-status--${String(status || 'unknown').toLowerCase()}`}>
                         {getMatchStatusLabel(match)}{period ? ` · ${period}` : ''}
                     </span>
                     {(seasonName || matchNumber) && (
@@ -181,6 +185,9 @@ export default function MatchDetail({ matchId: suppliedMatchId }) {
                             <em>VS</em>
                         )}
                         {hasPenalties && <small>Penalties {homePenalty} - {awayPenalty}</small>}
+                        {showOriginalScore && (
+                            <small>Original score {originalHomeScore} - {originalAwayScore}</small>
+                        )}
                     </div>
 
                     <div className="match-detail-team">
@@ -240,7 +247,7 @@ export default function MatchDetail({ matchId: suppliedMatchId }) {
                 <dl className="match-detail-facts">
                     <div>
                         <dt>Date &amp; kick-off</dt>
-                        <dd>{getMatchSchedule(match)}</dd>
+                        <dd>{getMatchSchedule(match) === 'Date to be confirmed' ? 'Date and kick-off to be confirmed' : getMatchSchedule(match)}</dd>
                     </div>
                     <div>
                         <dt>Venue</dt>

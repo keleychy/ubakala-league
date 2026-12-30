@@ -52,11 +52,39 @@
 }
 
 .match-detail-status {
-  display: inline-block;
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
   margin-top: 7px;
+  padding: 5px 9px;
+  border: 1px solid #dde4ec;
+  border-radius: 999px;
+  background: #fff;
   color: #718096;
-  font-size: 12px;
-  font-weight: 750;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.match-detail-status--live {
+  border-color: #a6b99f;
+  background: #eef6ee;
+  color: #287d45;
+}
+
+.match-detail-status--finished,
+.match-detail-status--awarded {
+  border-color: #d8c17b;
+  background: #fffaf0;
+  color: #80621f;
+}
+
+.match-detail-status--cancelled,
+.match-detail-status--void,
+.match-detail-status--abandoned {
+  border-color: #dfc0c0;
+  background: #fff7f7;
+  color: #963e3e;
 }
 
 .match-detail-teams {
@@ -263,8 +291,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .match-detail-discipline {
+    display: grid;
+  }
+
   .match-detail-discipline-kind {
-    grid-template-columns: minmax(70px, 1fr) repeat(2, minmax(44px, auto));
+    grid-template-columns: minmax(68px, 1fr) repeat(2, minmax(44px, auto));
   }
 }
 
