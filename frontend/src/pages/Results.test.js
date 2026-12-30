@@ -43,11 +43,16 @@ beforeEach(() => {
   ]);
 });
 
-test('public results identify competitions by category and filter by category', async () => {
+test('public results start in All Categories and filter by category', async () => {
   render(<Results />);
 
+  expect(screen.getByLabelText('Competition category')).toHaveValue('all');
   expect(await screen.findByText('Senior Eagles', { selector: '.results-team.home' })).toBeInTheDocument();
-  expect(screen.queryByText('Girls United')).not.toBeInTheDocument();
+  expect(screen.getByText('Girls United', { selector: '.results-team.home' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Senior Eagles versus Senior Rangers/ }))
+    .toHaveAttribute('href', '/matches/senior-match');
+  expect(screen.getByRole('link', { name: /Girls United versus Girls Stars/ }))
+    .toHaveAttribute('href', '/matches/girls-match');
 
   fireEvent.change(screen.getByLabelText('Competition category'), {
     target: { value: 'girls' }

@@ -172,7 +172,7 @@ function MatchList({ title, matches, emptyMessage, seasonsById }) {
 
             return (
               <li key={match.id}>
-                <Link to={`/results?matchId=${encodeURIComponent(match.id)}`}>
+                <Link to={`/matches/${encodeURIComponent(match.id)}`}>
                   {stageLabel && (
                     <span className="team-profile-match-stage">{stageLabel}</span>
                   )}
@@ -357,7 +357,7 @@ export default function TeamProfile() {
       const categoryId = String(category || '').toLowerCase().replace(/[\s_]+/g, '-');
       const sourceHref = season?.archived
         ? `/history/${year}?category=${encodeURIComponent(categoryId)}#archive-final-${encodeURIComponent(categoryId)}`
-        : `/results?matchId=${encodeURIComponent(match.id)}`;
+        : `/matches/${encodeURIComponent(match.id)}`;
       return [{
         id: match.id,
         season: season?.name || match.season?.name || 'Recorded season',

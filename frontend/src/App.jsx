@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation, useSearchParams } from 'react-router-dom';
 import Home from './pages/Home';
 import Results from './pages/Results';
 import Fixtures from './pages/Fixtures';
+import MatchDetail from './pages/MatchDetail';
 import Bracket from './pages/Bracket';
 import Standings from './pages/Standings';
 import News from './pages/News';
@@ -41,6 +42,13 @@ import { Analytics } from '@vercel/analytics/react';
 import ReactGA from 'react-ga4';
 
 const GA_MEASUREMENT_ID = 'G-7BQMQZEQHM';
+
+function ListingOrMatchDetail({ listing }) {
+  const [searchParams] = useSearchParams();
+  const matchId = searchParams.get('matchId');
+  if (matchId) return <MatchDetail matchId={matchId} />;
+  return listing === 'fixtures' ? <Fixtures /> : <Results />;
+}
 
 function PageTransition({ children }) {
   const location = useLocation();
@@ -114,67 +122,68 @@ export default function App() {
             }}>
               <PageTransition>
                 <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/results" element={<Results />} />
-                <Route path="/fixtures" element={<Fixtures />} />
-                <Route path="/bracket" element={<Bracket />} />
-                <Route path="/standings" element={<Standings />} />
-                <Route path="/news" element={<News />} />
-                <Route path="/news/:id" element={<NewsDetail />} />
-                <Route path="/history" element={<History />} />
-                <Route path="/history/:year" element={<History />} />
-                <Route path="/teams/:id" element={<TeamProfile />} />
-                <Route path="/rules-regulations" element={<RulesRegulations />} />
-                <Route path="/support" element={<Support />} />
-                <Route path="/sponsors" element={<Sponsors />} />
-                <Route path="/predictions" element={<Predictions />} />
-                <Route path="/admin" element={<AdminLogin />} />
-                <Route path="/admin-dashboard" element={
-                  <RequireAuth allowedRoles={['admin', 'ResultsEditor', 'newsuser']}>
-                    <AdminDashboard />
-                  </RequireAuth>
-                } />
-                <Route path="/news-uploader" element={
-                  <RequireAuth allowedRoles={['newsuser']}>
-                    <NewsUploader />
-                  </RequireAuth>
-                } />
-                <Route path="/results-editor" element={
-                  <RequireAuth allowedRoles={['ResultsEditor']}>
-                    <ResultsEditor />
-                  </RequireAuth>
-                } />
-                <Route path="/upload-teams" element={
-                  <RequireAuth allowedRoles={['admin']}>
-                    <UploadTeams />
-                  </RequireAuth>
-                } />
-                <Route path="/add-team-manual" element={
-                  <RequireAuth allowedRoles={['admin']}>
-                    <ManualTeamForm />
-                  </RequireAuth>
-                } />
-                <Route path="/group-manager" element={
-                  <RequireAuth allowedRoles={['admin']}>
-                    <GroupManager />
-                  </RequireAuth>
-                } />
-                <Route path="/team-profiles" element={
-                  <RequireAuth allowedRoles={['admin']}>
-                    <TeamProfilesAdmin />
-                  </RequireAuth>
-                } />
-                <Route path="/team-disqualifications" element={
-                  <RequireAuth allowedRoles={['admin']}>
-                    <TeamDisqualificationsAdmin />
-                  </RequireAuth>
-                } />
-                <Route path="/admin-predictions" element={
-                  <RequireAuth allowedRoles={['admin']}>
-                    <AdminPredictions />
-                  </RequireAuth>
-                } />
-                <Route path="*" element={<NotFound />} />
+                  <Route path="/" element={<Home />} />
+                  <Route path="/results" element={<ListingOrMatchDetail listing="results" />} />
+                  <Route path="/fixtures" element={<ListingOrMatchDetail listing="fixtures" />} />
+                  <Route path="/matches/:matchId" element={<MatchDetail />} />
+                  <Route path="/bracket" element={<Bracket />} />
+                  <Route path="/standings" element={<Standings />} />
+                  <Route path="/news" element={<News />} />
+                  <Route path="/news/:id" element={<NewsDetail />} />
+                  <Route path="/history" element={<History />} />
+                  <Route path="/history/:year" element={<History />} />
+                  <Route path="/teams/:id" element={<TeamProfile />} />
+                  <Route path="/rules-regulations" element={<RulesRegulations />} />
+                  <Route path="/support" element={<Support />} />
+                  <Route path="/sponsors" element={<Sponsors />} />
+                  <Route path="/predictions" element={<Predictions />} />
+                  <Route path="/admin" element={<AdminLogin />} />
+                  <Route path="/admin-dashboard" element={
+                    <RequireAuth allowedRoles={['admin', 'ResultsEditor', 'newsuser']}>
+                      <AdminDashboard />
+                    </RequireAuth>
+                  } />
+                  <Route path="/news-uploader" element={
+                    <RequireAuth allowedRoles={['newsuser']}>
+                      <NewsUploader />
+                    </RequireAuth>
+                  } />
+                  <Route path="/results-editor" element={
+                    <RequireAuth allowedRoles={['ResultsEditor']}>
+                      <ResultsEditor />
+                    </RequireAuth>
+                  } />
+                  <Route path="/upload-teams" element={
+                    <RequireAuth allowedRoles={['admin']}>
+                      <UploadTeams />
+                    </RequireAuth>
+                  } />
+                  <Route path="/add-team-manual" element={
+                    <RequireAuth allowedRoles={['admin']}>
+                      <ManualTeamForm />
+                    </RequireAuth>
+                  } />
+                  <Route path="/group-manager" element={
+                    <RequireAuth allowedRoles={['admin']}>
+                      <GroupManager />
+                    </RequireAuth>
+                  } />
+                  <Route path="/team-profiles" element={
+                    <RequireAuth allowedRoles={['admin']}>
+                      <TeamProfilesAdmin />
+                    </RequireAuth>
+                  } />
+                  <Route path="/team-disqualifications" element={
+                    <RequireAuth allowedRoles={['admin']}>
+                      <TeamDisqualificationsAdmin />
+                    </RequireAuth>
+                  } />
+                  <Route path="/admin-predictions" element={
+                    <RequireAuth allowedRoles={['admin']}>
+                      <AdminPredictions />
+                    </RequireAuth>
+                  } />
+                  <Route path="*" element={<NotFound />} />
                 </Routes>
               </PageTransition>
             </main>

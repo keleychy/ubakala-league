@@ -271,6 +271,12 @@ const styles = `
     gap: 15px;
   }
 
+  .results-match-card-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+
   .results-match-card {
     min-width: 0;
     overflow: hidden;
@@ -920,8 +926,13 @@ const Results = ({ mode = 'results' }) => {
   const filterPrefix = isFixturesPage ? 'fixtures' : 'results';
   const [matches, setMatches] = useState([]);
   const [seasons, setSeasons] = useState([]);
-  const [selectedSeason, setSelectedSeason] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedSeason, setSelectedSeason] = useState('all');
+  const initialCategory = new URLSearchParams(window.location.search).get('category');
+  const [selectedCategory, setSelectedCategory] = useState(
+    PUBLIC_CATEGORIES.some(category => category.value === initialCategory)
+      ? initialCategory
+      : 'all'
+  );
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(1);
@@ -951,15 +962,7 @@ const Results = ({ mode = 'results' }) => {
         setSeasons(seasonList);
 
         if (seasonList.length > 0) {
-          const firstSeasonId = getSeasonId(seasonList[0]);
-          const firstCategory = getMatchCategory({ season: seasonList[0] });
-
-          setSelectedCategory(firstCategory || 'all');
-          setSelectedSeason(
-            firstSeasonId !== null && firstSeasonId !== undefined
-              ? String(firstSeasonId)
-              : 'all'
-          );
+          setSelectedSeason('all');
         } else {
           setSelectedCategory('all');
           setSelectedSeason('');
@@ -1082,9 +1085,7 @@ const Results = ({ mode = 'results' }) => {
       seasonLoadFailedRef.current = false;
       setSeasons(seasonList);
       if (seasonList.length) {
-        setSelectedCategory(getMatchCategory({ season: seasonList[0] }) || 'all');
-        const seasonId = getSeasonId(seasonList[0]);
-        setSelectedSeason(seasonId === null || seasonId === undefined ? 'all' : String(seasonId));
+        setSelectedSeason('all');
       } else {
         setSelectedCategory('all');
         setSelectedSeason('');
@@ -1278,41 +1279,47 @@ const Results = ({ mode = 'results' }) => {
       (showYellowCards || showRedCards);
 
     return (
-      <article
-        className="results-match-card ui-card-reveal"
+      <a
         key={match.id}
-        style={{ '--ui-reveal-delay': '0ms' }}
+        className="results-match-card-link"
+        href={`/matches/${encodeURIComponent(match.id)}`}
+        aria-label={`View ${getTeamName(match.home_team_name ?? match.home_team)} versus ${getTeamName(match.away_team_name ?? match.away_team)} match details`}
       >
-        <div className="results-match-meta">
-          <div className="results-match-meta-left">
-            <span className="results-category-badge">
-              {getCompetitionCategoryLabel(getMatchCategory(match))}
-            </span>
+        <article
+          className="results-match-card ui-card-reveal"
+          key={match.id}
+          style={{ '--ui-reveal-delay': '0ms' }}
+        >
+          <div className="results-match-meta">
+            <div className="results-match-meta-left">
+              <span className="results-category-badge">
+                {getCompetitionCategoryLabel(getMatchCategory(match))}
+              </span>
 
-            <span className="results-stage-badge">{getStageName(match)}</span>
+              <span className="results-stage-badge">{getStageName(match)}</span>
 
-            {match?.matchday !== null &&
-              match?.matchday !== undefined && (
-                <span>Matchday {match.matchday}</span>
+              {match?.matchday !== null &&
+                match?.matchday !== undefined && (
+                  <span>Matchday {match.matchday}</span>
+                )}
+
+              {match?.match_number && (
+                <span>Match {match.match_number}</span>
+              )}
+            </div>
+
+            <div className="results-match-meta-right">
+              {statusCode === 'LIVE' && (
+                <span className="results-live-indicator">
+                  <span className="results-live-dot" />
+                  LIVE
+                </span>
               )}
 
-            {match?.match_number && (
-              <span>Match {match.match_number}</span>
-            )}
-          </div>
+              {period && <span className="results-period">{period}</span>}
 
-          <div className="results-match-meta-right">
-            {statusCode === 'LIVE' && (
-              <span className="results-live-indicator">
-                <span className="results-live-dot" />
-                LIVE
-              </span>
-            )}
-
-            {period && <span className="results-period">{period}</span>}
-
-            <span
-              className={`results-status ${statusClass} ${statusCode === 'LIVE'
+              <span
+                className={`results-status ${statusClass} ${statusCode === 'LIVE'
                   ? 'live'
                   : statusCode === 'FINISHED'
                     ? 'completed'
@@ -1321,133 +1328,134 @@ const Results = ({ mode = 'results' }) => {
                       : statusCode === 'VOID'
                         ? 'void'
                         : ''
-                }`}
-            >
-              {status}
+                  }`}
+              >
+                {status}
+              </span>
+            </div>
+          </div>
+
+          {showCardDiscipline && (
+            <div className="results-card-discipline">
+              {showYellowCards && (
+                <span
+                  className="results-discipline-kind"
+                  role="group"
+                  aria-label={`Yellow cards: ${homeName} ${homeYellowCards}, ${awayName} ${awayYellowCards}`}
+                >
+                  <span className="results-discipline-label">Yellow</span>
+                  <span className="results-discipline-team">
+                    <span className="results-discipline-side">Home</span>
+                    <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
+                    {homeYellowCards}
+                  </span>
+                  <span className="results-discipline-team">
+                    <span className="results-discipline-side">Away</span>
+                    <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
+                    {awayYellowCards}
+                  </span>
+                </span>
+              )}
+              {showRedCards && (
+                <span
+                  className="results-discipline-kind"
+                  role="group"
+                  aria-label={`Red cards: ${homeName} ${homeRedCards}, ${awayName} ${awayRedCards}`}
+                >
+                  <span className="results-discipline-label">Red</span>
+                  <span className="results-discipline-team">
+                    <span className="results-discipline-side">Home</span>
+                    <span className="results-red-card-icon" role="img" aria-label="Red card" />
+                    {homeRedCards}
+                  </span>
+                  <span className="results-discipline-team">
+                    <span className="results-discipline-side">Away</span>
+                    <span className="results-red-card-icon" role="img" aria-label="Red card" />
+                    {awayRedCards}
+                  </span>
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="results-match-body">
+            <div className={`results-team home ${winnerSide === 'home' ? 'winner' : ''}`} title={homeName}>
+              {homeName}
+              {winnerSide === 'home' && <span className="results-winner-label">Winner</span>}
+            </div>
+
+            <div className="results-score-area">
+              {hasScores ? (
+                <div className={`results-score ${flash ? 'results-flash' : ''}`}>
+                  <span>{match.home_score}</span>
+                  <span className="results-score-separator">:</span>
+                  <span>{match.away_score}</span>
+                </div>
+              ) : (
+                <div className="results-pending">VS</div>
+              )}
+
+              {hasPenalties && (
+                <div className="results-penalties">
+                  Penalties: {homePenalty} - {awayPenalty}
+                </div>
+              )}
+
+              {hasOriginalScore && isMatchAwarded(match) && (
+                <div className="results-original-score">
+                  Original score: {originalHome} - {originalAway}
+                </div>
+              )}
+            </div>
+
+            <div className={`results-team away ${winnerSide === 'away' ? 'winner' : ''}`} title={awayName}>
+              {awayName}
+              {winnerSide === 'away' && <span className="results-winner-label">Winner</span>}
+            </div>
+          </div>
+
+          {isMatchAwarded(match) && (
+            <div className="results-awarded-info">
+              <strong>Match awarded.</strong>
+              {(match?.award_reason || match?.awarded_reason) &&
+                ` ${match.award_reason || match.awarded_reason}`}
+              {awardedName && ` Awarded to: ${awardedName}.`}
+            </div>
+          )}
+
+          {isMatchVoid(match) && (
+            <div className="results-awarded-info">
+              This fixture has been declared void.
+              {(match?.void_reason || match?.notes) &&
+                ` ${match.void_reason || match.notes}`}
+            </div>
+          )}
+
+          {isMatchCancelled(match) && (
+            <div className="results-awarded-info">
+              This fixture has been cancelled.
+              {(match?.cancel_reason || match?.notes) &&
+                ` ${match.cancel_reason || match.notes}`}
+            </div>
+          )}
+
+          <div className="results-match-footer">
+            <span>
+              {statusCode === 'SCHEDULE_PENDING'
+                ? 'SCHEDULE PENDING'
+                : matchDate
+                  ? formatMatchSchedule(match)
+                  : 'Schedule pending'}
+            </span>
+
+            <span className="results-match-venue">
+              {statusCode === 'SCHEDULE_PENDING'
+                ? (isFixturesPage ? 'Venue to be confirmed' : '')
+                : (match?.venue || match?.location || (isFixturesPage ? 'Venue to be confirmed' : ''))}
             </span>
           </div>
-        </div>
-
-        {showCardDiscipline && (
-          <div className="results-card-discipline">
-            {showYellowCards && (
-              <span
-                className="results-discipline-kind"
-                role="group"
-                aria-label={`Yellow cards: ${homeName} ${homeYellowCards}, ${awayName} ${awayYellowCards}`}
-              >
-                <span className="results-discipline-label">Yellow</span>
-                <span className="results-discipline-team">
-                  <span className="results-discipline-side">Home</span>
-                  <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
-                  {homeYellowCards}
-                </span>
-                <span className="results-discipline-team">
-                  <span className="results-discipline-side">Away</span>
-                  <span className="results-yellow-card-icon" role="img" aria-label="Yellow card" />
-                  {awayYellowCards}
-                </span>
-              </span>
-            )}
-            {showRedCards && (
-              <span
-                className="results-discipline-kind"
-                role="group"
-                aria-label={`Red cards: ${homeName} ${homeRedCards}, ${awayName} ${awayRedCards}`}
-              >
-                <span className="results-discipline-label">Red</span>
-                <span className="results-discipline-team">
-                  <span className="results-discipline-side">Home</span>
-                  <span className="results-red-card-icon" role="img" aria-label="Red card" />
-                  {homeRedCards}
-                </span>
-                <span className="results-discipline-team">
-                  <span className="results-discipline-side">Away</span>
-                  <span className="results-red-card-icon" role="img" aria-label="Red card" />
-                  {awayRedCards}
-                </span>
-              </span>
-            )}
-          </div>
-        )}
-
-        <div className="results-match-body">
-          <div className={`results-team home ${winnerSide === 'home' ? 'winner' : ''}`} title={homeName}>
-            {homeName}
-            {winnerSide === 'home' && <span className="results-winner-label">Winner</span>}
-          </div>
-
-          <div className="results-score-area">
-            {hasScores ? (
-              <div className={`results-score ${flash ? 'results-flash' : ''}`}>
-                <span>{match.home_score}</span>
-                <span className="results-score-separator">:</span>
-                <span>{match.away_score}</span>
-              </div>
-            ) : (
-              <div className="results-pending">VS</div>
-            )}
-
-            {hasPenalties && (
-              <div className="results-penalties">
-                Penalties: {homePenalty} - {awayPenalty}
-              </div>
-            )}
-
-            {hasOriginalScore && isMatchAwarded(match) && (
-              <div className="results-original-score">
-                Original score: {originalHome} - {originalAway}
-              </div>
-            )}
-          </div>
-
-          <div className={`results-team away ${winnerSide === 'away' ? 'winner' : ''}`} title={awayName}>
-            {awayName}
-            {winnerSide === 'away' && <span className="results-winner-label">Winner</span>}
-          </div>
-        </div>
-
-        {isMatchAwarded(match) && (
-          <div className="results-awarded-info">
-            <strong>Match awarded.</strong>
-            {(match?.award_reason || match?.awarded_reason) &&
-              ` ${match.award_reason || match.awarded_reason}`}
-            {awardedName && ` Awarded to: ${awardedName}.`}
-          </div>
-        )}
-
-        {isMatchVoid(match) && (
-          <div className="results-awarded-info">
-            This fixture has been declared void.
-            {(match?.void_reason || match?.notes) &&
-              ` ${match.void_reason || match.notes}`}
-          </div>
-        )}
-
-        {isMatchCancelled(match) && (
-          <div className="results-awarded-info">
-            This fixture has been cancelled.
-            {(match?.cancel_reason || match?.notes) &&
-              ` ${match.cancel_reason || match.notes}`}
-          </div>
-        )}
-
-        <div className="results-match-footer">
-          <span>
-            {statusCode === 'SCHEDULE_PENDING'
-              ? 'SCHEDULE PENDING'
-              : matchDate
-              ? formatMatchSchedule(match)
-              : 'Schedule pending'}
-          </span>
-
-          <span className="results-match-venue">
-            {statusCode === 'SCHEDULE_PENDING'
-              ? (isFixturesPage ? 'Venue to be confirmed' : '')
-              : (match?.venue || match?.location || (isFixturesPage ? 'Venue to be confirmed' : ''))}
-          </span>
-        </div>
-      </article>
+        </article>
+      </a>
     );
   };
 

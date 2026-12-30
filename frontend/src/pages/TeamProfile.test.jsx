@@ -102,12 +102,12 @@ test('shows editable team information, category membership, upcoming fixtures an
   expect(upcomingFixtures.querySelector('.team-profile-match-stage'))
     .toHaveTextContent('Group Stage');
   expect(upcomingFixtures.querySelector('a'))
-    .toHaveAttribute('href', '/results?matchId=upcoming-match');
+    .toHaveAttribute('href', '/matches/upcoming-match');
   expect(recentResults).toHaveTextContent('Senior Boys');
   expect(recentResults.querySelector('.team-profile-match-stage'))
     .toHaveTextContent('Quarterfinals');
   expect(recentResults.querySelector('a'))
-    .toHaveAttribute('href', '/results?matchId=recent-match');
+    .toHaveAttribute('href', '/matches/recent-match');
 });
 
 test('does not show a fabricated stage when match data has no stage', async () => {
@@ -151,9 +151,9 @@ test('does not show a fabricated stage when match data has no stage', async () =
     name: 'Upcoming fixtures'
   });
   const recentResults = screen.getByRole('region', { name: 'Recent results' });
-  expect(upcomingFixtures.querySelector('a[href="/results?matchId=unstaged-fixture"]'))
+  expect(upcomingFixtures.querySelector('a[href="/matches/unstaged-fixture"]'))
     .not.toHaveTextContent('Group Stage');
-  expect(recentResults.querySelector('a[href="/results?matchId=unstaged-result"]'))
+  expect(recentResults.querySelector('a[href="/matches/unstaged-result"]'))
     .not.toHaveTextContent('Group Stage');
   expect(document.querySelectorAll('.team-profile-match-stage')).toHaveLength(0);
 });
@@ -282,7 +282,7 @@ test('shows confirmed championships from completed finals and excludes unresolve
     .toHaveTextContent('Final');
   expect(achievements).toHaveTextContent('Senior Boys · Senior Boys 2026');
   expect(screen.getByRole('link', { name: /View recorded final/ }))
-    .toHaveAttribute('href', '/results?matchId=final-won');
+    .toHaveAttribute('href', '/matches/final-won');
   expect(achievements.querySelectorAll('li')).toHaveLength(1);
 });
 

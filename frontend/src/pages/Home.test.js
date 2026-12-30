@@ -252,7 +252,7 @@ test('homepage gives confirmed scheduled cup finals restrained emphasis', async 
   expect(within(finalsNotice).getByRole('link', { name: 'Away United' }))
     .toHaveAttribute('href', '/teams/away');
   expect(within(finalsNotice).getByRole('link', { name: /Match details/ }))
-    .toHaveAttribute('href', '/results?matchId=final-1');
+    .toHaveAttribute('href', '/matches/final-1');
   expect(await screen.findByRole('button', {
     name: /Home United versus Away United.*Confirmed cup final/
   })).toHaveClass('home-match-card--final');

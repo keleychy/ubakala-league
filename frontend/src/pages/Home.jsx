@@ -508,11 +508,11 @@ export default function Home() {
                     key={match.id}
                     className={`home-match-card${isScheduledFinal ? ' home-match-card--final' : ''} ui-card-reveal`}
                     style={{ '--ui-reveal-delay': `${Math.min(matchIndex, 5) * 55}ms` }}
-                    onClick={() => navigate(`/results?matchId=${match.id}`)}
+                    onClick={() => navigate(`/matches/${encodeURIComponent(match.id)}`)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        navigate(`/results?matchId=${match.id}`);
+                        navigate(`/matches/${encodeURIComponent(match.id)}`);
                       }
                     }}
                     role="button"

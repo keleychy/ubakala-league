@@ -115,7 +115,7 @@ function CompetitionSlide({ progress, teams }) {
                     {match.id && (
                         <Link
                             className="home-progress-match-link"
-                            to={`/results?matchId=${encodeURIComponent(match.id)}`}
+                            to={`/matches/${encodeURIComponent(match.id)}`}
                         >
                             Final details <span aria-hidden="true">→</span>
                         </Link>
@@ -149,7 +149,7 @@ function CompetitionSlide({ progress, teams }) {
                     {match.id && (
                         <Link
                             className="home-progress-match-link"
-                            to={`/results?matchId=${encodeURIComponent(match.id)}`}
+                            to={`/matches/${encodeURIComponent(match.id)}`}
                         >
                             Match details <span aria-hidden="true">→</span>
                         </Link>
