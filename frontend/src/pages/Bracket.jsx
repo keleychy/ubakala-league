@@ -432,194 +432,195 @@ export default function Bracket() {
                     )}
                 </div>
             </div>
-            );
+        </Link>
+    );
 
-            const qf = stageMatches('QF');
-            const sf = stageMatches('SF');
-            const third = stageMatches('THIRD_PLACE');
-            const fin = stageMatches('FINAL');
-            const special = stageMatches('SPECIAL');
+    const qf = stageMatches('QF');
+    const sf = stageMatches('SF');
+    const third = stageMatches('THIRD_PLACE');
+    const fin = stageMatches('FINAL');
+    const special = stageMatches('SPECIAL');
 
-            return (
-            <div className="bracket-root">
-                <div className="bracket-header">
-                    <div className="bracket-heading">
-                        <span className="bracket-eyebrow">
-                            Competition Overview
-                        </span>
+    return (
+        <div className="bracket-root">
+            <div className="bracket-header">
+                <div className="bracket-heading">
+                    <span className="bracket-eyebrow">
+                        Competition Overview
+                    </span>
 
-                        <h2>Tournament Bracket</h2>
+                    <h2>Tournament Bracket</h2>
 
-                        <p>
-                            Follow the knockout stages and match progression
-                            throughout the competition.
-                        </p>
+                    <p>
+                        Follow the knockout stages and match progression
+                        throughout the competition.
+                    </p>
+                </div>
+
+                <div className="bracket-toolbar">
+                    <div className="bracket-control">
+                        <label htmlFor="bracket-category">
+                            Category
+                        </label>
+
+                        <select
+                            id="bracket-category"
+                            value={category}
+                            onChange={(e) => setCategory(e.target.value)}
+                        >
+                            {PUBLIC_CATEGORIES.map(item => (
+                                <option
+                                    key={item.value}
+                                    value={item.value}
+                                >
+                                    {item.label}
+                                </option>
+                            ))}
+                        </select>
                     </div>
 
-                    <div className="bracket-toolbar">
-                        <div className="bracket-control">
-                            <label htmlFor="bracket-category">
-                                Category
-                            </label>
+                    <div className="bracket-control">
+                        <label htmlFor="bracket-season">
+                            Season
+                        </label>
 
+                        {seasonsLoading ? (
+                            <ContentSkeleton variant="inline" label="Loading seasons" />
+                        ) : (
                             <select
-                                id="bracket-category"
-                                value={category}
-                                onChange={(e) => setCategory(e.target.value)}
+                                id="bracket-season"
+                                value={selectedSeason || ''}
+                                onChange={(e) => setSelectedSeason(e.target.value)}
+                                disabled={!seasons.length}
                             >
-                                {PUBLIC_CATEGORIES.map(item => (
-                                    <option
-                                        key={item.value}
-                                        value={item.value}
-                                    >
-                                        {item.label}
+                                {seasons.map(s => (
+                                    <option key={s.id} value={s.id}>
+                                        {s.name}
                                     </option>
                                 ))}
                             </select>
-                        </div>
-
-                        <div className="bracket-control">
-                            <label htmlFor="bracket-season">
-                                Season
-                            </label>
-
-                            {seasonsLoading ? (
-                                <ContentSkeleton variant="inline" label="Loading seasons" />
-                            ) : (
-                                <select
-                                    id="bracket-season"
-                                    value={selectedSeason || ''}
-                                    onChange={(e) => setSelectedSeason(e.target.value)}
-                                    disabled={!seasons.length}
-                                >
-                                    {seasons.map(s => (
-                                        <option key={s.id} value={s.id}>
-                                            {s.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            )}
-                        </div>
-
-                        <button
-                            className="bracket-refresh"
-                            type="button"
-                            onClick={handleRefresh}
-                            disabled={!selectedSeason || matchesLoading || refreshing}
-                        >
-                            {refreshing ? 'Refreshing…' : 'Refresh bracket'}
-                        </button>
+                        )}
                     </div>
-                </div>
 
-                {seasonsLoading ? (
-                    <ContentSkeleton variant="bracket" label="Loading tournament seasons" />
-                ) : (!seasons || seasons.length === 0) ? (
-                    <div className="bracket-empty">
-                        <div className="bracket-empty-icon">—</div>
-                        <h3>No season available</h3>
-                        <p>
-                            No seasons were found for the selected category.
-                            Select another category or add a season in the admin panel.
-                        </p>
-                    </div>
-                ) : matchesLoading ? (
-                    <ContentSkeleton variant="bracket" label="Loading tournament bracket" />
-                ) : (
-                    <div className="bracket-canvas" ref={containerRef}>
-                        <div className="bracket-column col-qf">
-                            <div className="bracket-stage-heading">
-                                <span className="bracket-stage-number">01</span>
-                                <h4>Quarterfinals</h4>
-                            </div>
-
-                            {qf.length ? (
-                                qf.map(renderBox)
-                            ) : (
-                                <div className="bracket-stage-empty">
-                                    No quarterfinal matches
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="bracket-column col-sf">
-                            <div className="bracket-stage-heading">
-                                <span className="bracket-stage-number">02</span>
-                                <h4>Semifinals</h4>
-                            </div>
-
-                            {sf.length ? (
-                                sf.map(renderBox)
-                            ) : (
-                                <div className="bracket-stage-empty">
-                                    No semifinal matches
-                                </div>
-                            )}
-
-                            {third.length > 0 && (
-                                <>
-                                    <div className="bracket-stage-heading bracket-secondary-heading">
-                                        <span className="bracket-stage-number">03</span>
-                                        <h4>Third Place</h4>
-                                    </div>
-
-                                    {third.map(renderBox)}
-                                </>
-                            )}
-                        </div>
-
-                        <div className="bracket-column col-final">
-                            <div className="bracket-stage-heading">
-                                <span className="bracket-stage-number">04</span>
-                                <h4>Final</h4>
-                            </div>
-
-                            {fin.length ? (
-                                fin.map(renderBox)
-                            ) : (
-                                <div className="bracket-stage-empty">
-                                    Final match pending
-                                </div>
-                            )}
-
-                            {special.length > 0 && (
-                                <>
-                                    <div className="bracket-stage-heading bracket-secondary-heading">
-                                        <span className="bracket-stage-number">05</span>
-                                        <h4>Special</h4>
-                                    </div>
-
-                                    {special.map(renderBox)}
-                                </>
-                            )}
-                        </div>
-
-                        <svg
-                            className="bracket-svg"
-                            ref={svgRef}
-                            xmlns="http://www.w3.org/2000/svg"
-                        >
-                            {connectors.map(c => (
-                                <path
-                                    key={c.id}
-                                    id={c.id}
-                                    d={c.d}
-                                    className={`connector ${c.revealed ? 'revealed' : ''}`}
-                                    stroke="#d6a83d"
-                                    strokeWidth={3}
-                                    fill="none"
-                                    strokeLinecap="round"
-                                />
-                            ))}
-                        </svg>
-                    </div>
-                )}
-
-                <div className="bracket-footer-note">
-                    <span className="bracket-live-indicator"></span>
-                    Match information refreshes automatically. Animated connectors
-                    indicate progression when a match result is decided.
+                    <button
+                        className="bracket-refresh"
+                        type="button"
+                        onClick={handleRefresh}
+                        disabled={!selectedSeason || matchesLoading || refreshing}
+                    >
+                        {refreshing ? 'Refreshing…' : 'Refresh bracket'}
+                    </button>
                 </div>
             </div>
-            );
+
+            {seasonsLoading ? (
+                <ContentSkeleton variant="bracket" label="Loading tournament seasons" />
+            ) : (!seasons || seasons.length === 0) ? (
+                <div className="bracket-empty">
+                    <div className="bracket-empty-icon">—</div>
+                    <h3>No season available</h3>
+                    <p>
+                        No seasons were found for the selected category.
+                        Select another category or add a season in the admin panel.
+                    </p>
+                </div>
+            ) : matchesLoading ? (
+                <ContentSkeleton variant="bracket" label="Loading tournament bracket" />
+            ) : (
+                <div className="bracket-canvas" ref={containerRef}>
+                    <div className="bracket-column col-qf">
+                        <div className="bracket-stage-heading">
+                            <span className="bracket-stage-number">01</span>
+                            <h4>Quarterfinals</h4>
+                        </div>
+
+                        {qf.length ? (
+                            qf.map(renderBox)
+                        ) : (
+                            <div className="bracket-stage-empty">
+                                No quarterfinal matches
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="bracket-column col-sf">
+                        <div className="bracket-stage-heading">
+                            <span className="bracket-stage-number">02</span>
+                            <h4>Semifinals</h4>
+                        </div>
+
+                        {sf.length ? (
+                            sf.map(renderBox)
+                        ) : (
+                            <div className="bracket-stage-empty">
+                                No semifinal matches
+                            </div>
+                        )}
+
+                        {third.length > 0 && (
+                            <>
+                                <div className="bracket-stage-heading bracket-secondary-heading">
+                                    <span className="bracket-stage-number">03</span>
+                                    <h4>Third Place</h4>
+                                </div>
+
+                                {third.map(renderBox)}
+                            </>
+                        )}
+                    </div>
+
+                    <div className="bracket-column col-final">
+                        <div className="bracket-stage-heading">
+                            <span className="bracket-stage-number">04</span>
+                            <h4>Final</h4>
+                        </div>
+
+                        {fin.length ? (
+                            fin.map(renderBox)
+                        ) : (
+                            <div className="bracket-stage-empty">
+                                Final match pending
+                            </div>
+                        )}
+
+                        {special.length > 0 && (
+                            <>
+                                <div className="bracket-stage-heading bracket-secondary-heading">
+                                    <span className="bracket-stage-number">05</span>
+                                    <h4>Special</h4>
+                                </div>
+
+                                {special.map(renderBox)}
+                            </>
+                        )}
+                    </div>
+
+                    <svg
+                        className="bracket-svg"
+                        ref={svgRef}
+                        xmlns="http://www.w3.org/2000/svg"
+                    >
+                        {connectors.map(c => (
+                            <path
+                                key={c.id}
+                                id={c.id}
+                                d={c.d}
+                                className={`connector ${c.revealed ? 'revealed' : ''}`}
+                                stroke="#d6a83d"
+                                strokeWidth={3}
+                                fill="none"
+                                strokeLinecap="round"
+                            />
+                        ))}
+                    </svg>
+                </div>
+            )}
+
+            <div className="bracket-footer-note">
+                <span className="bracket-live-indicator"></span>
+                Match information refreshes automatically. Animated connectors
+                indicate progression when a match result is decided.
+            </div>
+        </div>
+    );
 }
